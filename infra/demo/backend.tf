@@ -1,0 +1,20 @@
+terraform {
+  required_version = ">= 1.6.0"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.49"
+    }
+  }
+  backend "s3" {
+    bucket = "sirenus-tf-state-430118860011-ap-southeast-1-an"
+    key    = "demo/terraform.tfstate"
+    region = "ap-southeast-1"
+    encrypt = true
+    use_lockfile = true
+  }
+}
+
+provider "aws" {
+  region = var.region
+}

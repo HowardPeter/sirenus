@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0010",
+  "action": "resolve",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Resolve must not carry a level.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

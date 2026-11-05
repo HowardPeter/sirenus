@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0",
+  "eventId": "golden-path-2026-11-03T090000Z",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:golden-path",
+  "source": {
+    "kind": "manual",
+    "ref": "scripts/golden-path"
+  },
+  "summary": "Fake page from the golden path script.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

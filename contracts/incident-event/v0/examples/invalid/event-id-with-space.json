@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid 0022",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Event id contains a space.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

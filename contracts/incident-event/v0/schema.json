@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sirenus:contract:incident-event:v0",
+  "title": "IncidentEventV0",
+  "description": "The event an alert-source adapter sends into the Sirenus core. 'open' starts an incident (or raises an open one); 'resolve' closes it. A new alert source is a new adapter emitting this event. No PII and no on-call contact data: the core resolves the roster itself.",
+  "oneOf": [
+    { "$ref": "#/$defs/OpenIncidentEvent" },
+    { "$ref": "#/$defs/ResolveIncidentEvent" }
+  ],
+  "$defs": {
+    "OpenIncidentEvent": {
+      "title": "OpenIncidentEvent",
+      "description": "The source went into an alerting state (CloudWatch: ALARM). Opens an incident for dedupKey, or raises the level of the one already open. Never lowers it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "eventId", "action", "level", "dedupKey", "source", "summary", "occurredAt"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/SchemaVersion" },
+        "eventId": { "$ref": "#/$defs/EventId" },
+        "action": { "const": "open" },
+        "level": { "$ref": "#/$defs/Level" },
+        "dedupKey": { "$ref": "#/$defs/DedupKey" },
+        "source": { "$ref": "#/$defs/IncidentSource" },
+        "summary": { "$ref": "#/$defs/Summary" },
+        "occurredAt": { "$ref": "#/$defs/OccurredAt" },
+        "details": { "$ref": "#/$defs/Details" }
+      }
+    },
+    "ResolveIncidentEvent": {
+      "title": "ResolveIncidentEvent",
+      "description": "The source went back to normal (CloudWatch: OK). Closes the open incident for dedupKey; a no-op if none is open. Carries no level: resolving means level 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "eventId", "action", "dedupKey", "source", "summary", "occurredAt"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/SchemaVersion" },
+        "eventId": { "$ref": "#/$defs/EventId" },
+        "action": { "const": "resolve" },
+        "dedupKey": { "$ref": "#/$defs/DedupKey" },
+        "source": { "$ref": "#/$defs/IncidentSource" },
+        "summary": { "$ref": "#/$defs/Summary" },
+        "occurredAt": { "$ref": "#/$defs/OccurredAt" },
+        "details": { "$ref": "#/$defs/Details" }
+      }
+    },
+    "SchemaVersion": {
+      "title": "SchemaVersion",
+      "description": "Contract major version. Always \"0\" in this folder.",
+      "const": "0"
+    },
+    "EventId": {
+      "title": "EventId",
+      "description": "Unique per source event and stable across redeliveries of the same event (CloudWatch adapter: the EventBridge event id). Lets the core drop duplicates.",
+      "type": "string",
+      "pattern": "^[\\x21-\\x7e]{1,128}$"
+    },
+    "Level": {
+      "title": "Level",
+      "description": "Severity requested by the source. 1 = Whisper (LATER, burn rate rising, no call), 2 = Awake (page). Level 3 is set only by the core on escalation; level 0 is expressed by 'resolve'.",
+      "enum": [1, 2]
+    },
+    "DedupKey": {
+      "title": "DedupKey",
+      "description": "Opaque key, built by the adapter, identifying the thing that alarms. At most one open incident per key. CloudWatch adapter: the alarm ARN. The core never parses it.",
+      "type": "string",
+      "pattern": "^[\\x20-\\x7e]{1,512}$"
+    },
+    "IncidentSource": {
+      "title": "IncidentSource",
+      "description": "Where the event came from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": {
+          "description": "Adapter kind, lowercase kebab-case. Known: \"cloudwatch-alarm\", \"manual\".",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,63}$"
+        },
+        "ref": {
+          "description": "Source-native reference to the alerting thing (CloudWatch: the alarm ARN).",
+          "type": "string",
+          "pattern": "^[\\x20-\\x7e]{1,2048}$"
+        }
+      }
+    },
+    "Summary": {
+      "title": "Summary",
+      "description": "One line of plain English that The Operator reads aloud and the UI shows. No SSML or markup, no PII.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 140,
+      "pattern": "^[^<>\\u0000-\\u001f\\u007f]+$"
+    },
+    "OccurredAt": {
+      "title": "OccurredAt",
+      "description": "When the source changed state (not when the adapter ran), RFC 3339 in UTC with a 'Z' suffix. Start point for MTTA and MTTR. Adapters must normalize offsets such as CloudWatch's '+0000'.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "Details": {
+      "title": "Details",
+      "description": "Source-specific detail for display only. The core must never branch on it. No PII.",
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

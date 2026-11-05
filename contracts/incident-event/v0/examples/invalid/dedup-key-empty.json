@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0024",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Dedup key is empty.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

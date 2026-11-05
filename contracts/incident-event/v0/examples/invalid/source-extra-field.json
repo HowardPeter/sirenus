@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0012",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test", "region": "us-east-1" },
+  "summary": "Source object is strict; extra detail goes in details.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

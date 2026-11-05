@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1",
+  "eventId": "invalid-0002",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Schema version from another folder.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

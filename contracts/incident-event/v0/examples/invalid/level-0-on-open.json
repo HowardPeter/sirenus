@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0009",
+  "action": "open",
+  "level": 0,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Level 0 is expressed by resolve, not by open.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

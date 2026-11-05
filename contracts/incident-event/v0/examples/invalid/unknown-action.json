@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0006",
+  "action": "update",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Action is neither open nor resolve.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

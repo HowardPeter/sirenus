@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0014",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "This summary is far too long for The Operator to read as one line, so it goes past the 140 character limit and must be rejected by the schema.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

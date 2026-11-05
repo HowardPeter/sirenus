@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0005",
+  "action": "open",
+  "level": 2,
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Missing dedup key.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

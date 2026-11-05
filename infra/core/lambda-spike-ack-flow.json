@@ -1,0 +1,275 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "43dd3582-62af-4210-9ee7-de0f77276025",
+  "Metadata": {
+    "entryPointPosition": {
+      "x": 40,
+      "y": 40
+    },
+    "ActionMetadata": {
+      "86e80645-da5b-4ebf-bfa5-1da07be28e8e": {
+        "position": {
+          "x": 452,
+          "y": 24.8
+        },
+        "children": [
+          "d3844764-5c6e-49e0-af84-6d30fa80ec10"
+        ],
+        "parameters": {
+          "TextToSpeechVoice": {
+            "languageCode": "en-US"
+          },
+          "TextToSpeechEngine": {
+            "voiceProvider": "connect:agentic"
+          }
+        },
+        "overrideConsoleVoice": true,
+        "fragments": {
+          "SetContactData": "d3844764-5c6e-49e0-af84-6d30fa80ec10"
+        },
+        "overrideLanguageAttribute": true
+      },
+      "d3844764-5c6e-49e0-af84-6d30fa80ec10": {
+        "position": {
+          "x": 452,
+          "y": 24.8
+        },
+        "dynamicParams": []
+      },
+      "43dd3582-62af-4210-9ee7-de0f77276025": {
+        "position": {
+          "x": 204.8,
+          "y": 30.4
+        }
+      },
+      "c90e47f0-a522-4bdd-aa30-77d652d36108": {
+        "position": {
+          "x": 713.6,
+          "y": 299.2
+        }
+      },
+      "0b7fb0f7-ddf4-42e8-98e1-4d66915e9419": {
+        "position": {
+          "x": 421.6,
+          "y": 300
+        },
+        "parameters": {
+          "LambdaFunctionARN": {
+            "displayName": "sirenus-spike-ack"
+          }
+        },
+        "dynamicMetadata": {
+          "key": false
+        }
+      },
+      "d5abdef9-e0bc-45b6-a9ac-0148684e68cd": {
+        "position": {
+          "x": 459.2,
+          "y": 616
+        }
+      },
+      "3363d23d-0a58-4052-8afb-88feb5d757f9": {
+        "position": {
+          "x": 66.4,
+          "y": 256
+        },
+        "conditionMetadata": [
+          {
+            "id": "5aead132-27b2-4457-a725-279336055271",
+            "value": "1"
+          },
+          {
+            "id": "7ed4958f-045f-418a-88db-a368c49e2f78",
+            "value": "9"
+          }
+        ]
+      },
+      "da6c7472-9eb0-4506-856f-8e42563426b7": {
+        "position": {
+          "x": 168.8,
+          "y": 652.8
+        }
+      }
+    },
+    "Annotations": [],
+    "name": "Sirenus lambda spike ack flow test",
+    "description": "Test lambda function invoke",
+    "type": "contactFlow",
+    "status": "PUBLISHED",
+    "hash": {}
+  },
+  "Actions": [
+    {
+      "Parameters": {
+        "TextToSpeechVoice": "MATTHEW",
+        "TextToSpeechEngine": "connect:agentic"
+      },
+      "Identifier": "86e80645-da5b-4ebf-bfa5-1da07be28e8e",
+      "Type": "UpdateContactTextToSpeechVoice",
+      "Transitions": {
+        "NextAction": "d3844764-5c6e-49e0-af84-6d30fa80ec10",
+        "Errors": [
+          {
+            "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "LanguageCode": "en-US"
+      },
+      "Identifier": "d3844764-5c6e-49e0-af84-6d30fa80ec10",
+      "Type": "UpdateContactData",
+      "Transitions": {
+        "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+        "Errors": [
+          {
+            "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "FlowLoggingBehavior": "Enabled"
+      },
+      "Identifier": "43dd3582-62af-4210-9ee7-de0f77276025",
+      "Type": "UpdateFlowLoggingBehavior",
+      "Transitions": {
+        "NextAction": "86e80645-da5b-4ebf-bfa5-1da07be28e8e"
+      }
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "Text": "Acknowledged. Escalation stopped."
+      },
+      "Identifier": "c90e47f0-a522-4bdd-aa30-77d652d36108",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "LambdaFunctionARN": "arn:aws:lambda:us-east-1:430118860011:function:sirenus-spike-ack",
+        "InvocationTimeLimitSeconds": "5",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaInvocationAttributes": {
+          "key": "1"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Identifier": "0b7fb0f7-ddf4-42e8-98e1-4d66915e9419",
+      "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "c90e47f0-a522-4bdd-aa30-77d652d36108",
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {},
+      "Identifier": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+      "Type": "DisconnectParticipant",
+      "Transitions": {}
+    },
+    {
+      "Parameters": {
+        "StoreInput": "False",
+        "InputTimeLimitSeconds": "8",
+        "SSML": "   <speak><prosody rate=\"slow\" pitch=\"low\">\n   This is The Operator. Sirenus has detected an incident.\n   Press 1 to acknowledge. Press 9 to hear this again.\n   </prosody></speak>"
+      },
+      "Identifier": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+      "Type": "GetParticipantInput",
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Conditions": [
+          {
+            "NextAction": "0b7fb0f7-ddf4-42e8-98e1-4d66915e9419",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "1"
+              ]
+            }
+          },
+          {
+            "NextAction": "da6c7472-9eb0-4506-856f-8e42563426b7",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "9"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "LoopCount": "3"
+      },
+      "Identifier": "da6c7472-9eb0-4506-856f-8e42563426b7",
+      "Type": "Loop",
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Conditions": [
+          {
+            "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "ContinueLooping"
+              ]
+            }
+          },
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "DoneLooping"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    }
+  ]
+}

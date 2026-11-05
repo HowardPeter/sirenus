@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0008",
+  "action": "open",
+  "level": 3,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Adapter tries to set the core-only level 3.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

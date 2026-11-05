@@ -1,0 +1,9 @@
+{
+  "eventId": "invalid-0001",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Missing schema version.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0013",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual" },
+  "summary": "Source has no ref.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

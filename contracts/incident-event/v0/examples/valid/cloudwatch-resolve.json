@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "0",
+  "eventId": "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f",
+  "action": "resolve",
+  "dedupKey": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-target-page",
+  "source": {
+    "kind": "cloudwatch-alarm",
+    "ref": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-target-page"
+  },
+  "summary": "Target API error budget burn is back under threshold.",
+  "occurredAt": "2026-11-03T08:31:02.456Z",
+  "details": {
+    "alarmName": "sirenus-dev-target-page",
+    "alarmType": "CompositeAlarm",
+    "previousState": "ALARM",
+    "state": "OK",
+    "region": "us-east-1"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0023",
+  "action": "open",
+  "level": "2",
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Level sent as a string instead of a number.",
+  "occurredAt": "2026-11-03T09:00:00Z"
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0021",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "manual:invalid",
+  "source": { "kind": "manual", "ref": "test" },
+  "summary": "Details must be an object.",
+  "occurredAt": "2026-11-03T09:00:00Z",
+  "details": "burn rate 14.4"
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0",
+  "eventId": "manual-whisper-0001",
+  "action": "open",
+  "level": 1,
+  "dedupKey": "manual:whisper-demo",
+  "source": {
+    "kind": "manual",
+    "ref": "sirenus-mcp trigger_incident"
+  },
+  "summary": "Burn rate is rising but has not crossed the page threshold.",
+  "occurredAt": "2026-11-03T09:05:00.000Z"
+}

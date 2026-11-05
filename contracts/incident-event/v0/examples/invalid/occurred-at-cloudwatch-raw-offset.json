@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0",
+  "eventId": "invalid-0018",
+  "action": "open",
+  "level": 2,
+  "dedupKey": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-target-page",
+  "source": {
+    "kind": "cloudwatch-alarm",
+    "ref": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-target-page"
+  },
+  "summary": "Adapter forwarded CloudWatch state.timestamp without normalizing it.",
+  "occurredAt": "2026-11-03T08:15:30.123+0000"
+}
