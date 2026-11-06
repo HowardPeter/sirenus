@@ -1,0 +1,79 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `demo-harness/package.json`": [
+      {
+        "executionId": "cba924e0-0766-4a70-b7a3-5b6d64d3014d",
+        "chatSessionId": "sess_2327c13b-95f8-48ff-b90b-97c6e4933e32",
+        "timestamp": 1793983261300
+      },
+      {
+        "executionId": "cba924e0-0766-4a70-b7a3-5b6d64d3014d",
+        "chatSessionId": "sess_2327c13b-95f8-48ff-b90b-97c6e4933e32",
+        "timestamp": 1793983543420
+      }
+    ],
+    "1.2 Create `demo-harness/tsconfig.json`": [
+      {
+        "executionId": "cba924e0-0766-4a70-b7a3-5b6d64d3014d",
+        "chatSessionId": "sess_2327c13b-95f8-48ff-b90b-97c6e4933e32",
+        "timestamp": 1793983261473
+      },
+      {
+        "executionId": "cba924e0-0766-4a70-b7a3-5b6d64d3014d",
+        "chatSessionId": "sess_2327c13b-95f8-48ff-b90b-97c6e4933e32",
+        "timestamp": 1793983543498
+      }
+    ],
+    "1. Set up project structure and dependencies": [
+      {
+        "executionId": "cba924e0-0766-4a70-b7a3-5b6d64d3014d",
+        "chatSessionId": "sess_2327c13b-95f8-48ff-b90b-97c6e4933e32",
+        "timestamp": 1793983543562
+      }
+    ],
+    "2.1 Create `demo-harness/prisma/schema.prisma`": [
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793983906025
+      },
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793984168768
+      }
+    ],
+    "2.2 Create `demo-harness/prisma.config.ts`": [
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793983906102
+      },
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793984168878
+      }
+    ],
+    "2.3 Generate the Prisma client": [
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793984174311
+      },
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793984255809
+      }
+    ],
+    "2. Define the Prisma schema and generate the client": [
+      {
+        "executionId": "f694cd37-c378-460a-9bf6-32c8ed1dcf44",
+        "chatSessionId": "sess_bff990f4-b620-431b-8195-9ac7e5976c01",
+        "timestamp": 1793984255849
+      }
+    ]
+  }
+}
