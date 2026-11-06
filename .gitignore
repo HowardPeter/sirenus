@@ -1,6 +1,10 @@
 node_modules
 *.local.*
-.terraform/
+.terraform
 *.tfvars
 *.tfstate
-*.tfstate.*
+*.env
+.vscode
+generated
+dist
+*.tsbuildinfo
