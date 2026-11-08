@@ -1,0 +1,11 @@
+{
+  "mcpServers": {},
+  "powers": {
+    "mcpServers": {
+      "power-postman-postman": {
+        "url": "https://mcp.postman.com/minimal",
+        "disabled": false
+      }
+    }
+  }
+}

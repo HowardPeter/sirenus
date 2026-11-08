@@ -41,49 +41,50 @@ Kiro writes code only. Terraform and `infra/` are out of scope; environment vari
     - Add `src/generated/prisma/` and `dist/` to `demo-harness/.gitignore` so generated/built artifacts are not committed
     - _Requirements: 4.1, 4.2_
 
-- [ ] 3. Checkpoint — verify Prisma setup
+- [x] 3. Checkpoint — verify Prisma setup
   - Ensure `npx prisma generate` succeeds and `src/generated/prisma/` is populated; ensure `npx tsc --noEmit` passes for `prisma.config.ts` and the generated client. Ask the user if questions arise.
 
-- [ ] 4. Implement shared library modules
-  - [ ] 4.1 Create `demo-harness/src/lib/db.ts`
+- [x] 4. Implement shared library modules
+  - [x] 4.1 Create `demo-harness/src/lib/db.ts`
     - `PrismaClient` singleton instantiated at module scope (outside any handler) with a `PrismaPg` adapter using `DATABASE_URL`
     - Adapter pool settings: `max: 1`, `connectionTimeoutMillis: 2000`, `query_timeout: 2000` (Prisma 7 pool config on the adapter, not URL params)
     - Export the shared `prisma` instance; never call `$disconnect()` per request
     - _Requirements: 4.3, 8.1, 8.2, 8.3_
-  - [ ] 4.2 Create `demo-harness/src/lib/fault-flag.ts`
+  - [x] 4.2 Create `demo-harness/src/lib/fault-flag.ts`
     - `FaultMode` type (`"db-timeout" | "error" | "latency"`) and `FaultFlag` interface (`mode`, `rate`, `latencyMs?`, `until`)
     - `getFaultFlag()`: read the SSM parameter named by `FAULT_FLAG_PARAM` via `@aws-sdk/client-ssm` `GetParameterCommand`, parse JSON; cache the result in a module-level variable for 5 s and re-read only after the cache expires
     - Fail-open: missing, invalid, or past-`until` flag returns `null`; on any SSM read failure, cache a "no flag" sentinel for 5 s (no per-request retries) and log a warning to stdout
     - `decideFault(flag, now, draw)`: pure decision returning `{ faulted, mode }` — `faulted` is true only when a valid, non-expired flag exists and `draw < rate`
     - _Requirements: 3.1, 3.2, 3.3, 3.7_
-  - [ ] 4.3 Create `demo-harness/src/lib/logger.ts`
+  - [x] 4.3 Create `demo-harness/src/lib/logger.ts`
     - `RequestLog` interface: `route` ("/catalog" | "/checkout"), `status`, `latencyMs`, `faultMode` (FaultMode | null), `requestId`, optional `error`
     - `logRequest(entry)`: emits exactly one line via `console.log(JSON.stringify(entry))`
     - _Requirements: 9.3, 9.5, 9.6, 9.7_
-  - [ ] 4.4 Create `demo-harness/src/lib/http.ts`
+  - [x] 4.4 Create `demo-harness/src/lib/http.ts`
     - Response helpers returning `APIGatewayProxyResultV2`: `json(status, body)`, `error(status, message)`, `timeout(message)` (503)
     - All error bodies are `{ "message": ... }`; success bodies set `Content-Type: application/json`
     - _Requirements: 1.4, 2.2, 2.3, 2.4_
 
-- [ ] 5. Implement the seed script
-  - [ ] 5.1 Create `demo-harness/prisma/seed.ts`
+- [x] 5. Implement the seed script
+  - [x] 5.1 Create `demo-harness/prisma/seed.ts`
     - `import "dotenv/config"` at top; create its own `PrismaClient` with a `PrismaPg` adapter using `DIRECT_URL` (direct/session connection, not the runtime pooler) — do not import `src/lib/db.ts`
     - Upsert at least 5 `Product` rows with fixed ids `prod-001`, `prod-002`, … as the upsert key; each row has a non-empty `name`, `price > 0`, `stock >= 0`; re-running overwrites `name`/`price`/`stock` for an existing id
-    - On success, print the count of rows written to stdout; on DB failure, print an error to stderr and exit with a non-zero exit code
+    - Upsert at least 10 `Order` rows with fixed ids `order-001`, `order-002`, … as the upsert key, after the products are written; each row references an existing seeded `productId`, has `quantity >= 1` and `totalPrice = round(price * quantity, 2)`; re-running overwrites `productId`/`quantity`/`totalPrice` for an existing id
+    - On success, print the count of product and order rows written to stdout; on DB failure, print an error to stderr and exit with a non-zero exit code
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 6. Checkpoint — verify library and seed type-check
+- [x] 6. Checkpoint — verify library and seed type-check
   - Ensure `npx tsc --noEmit` passes for `src/lib/*` and `prisma/seed.ts`. Ask the user if questions arise.
 
-- [ ] 7. Implement the Lambda handlers
-  - [ ] 7.1 Create `demo-harness/src/catalog.ts`
+- [x] 7. Implement the Lambda handlers
+  - [x] 7.1 Create `demo-harness/src/catalog.ts`
     - `handler(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2>`; reads all `Product` rows via the shared `prisma` client and returns `200` with a JSON array of `{ id, name, price, stock }` (empty `[]` when the table is empty)
     - Never import the fault-flag module; `faultMode` in the log line is always `null`
     - On a pg/Prisma connection or timeout error, return `503` with an error object; on any other exception, return `500`
     - Emit exactly one structured log line per request with `requestId` from the API Gateway request context; record `startTime` to compute `latencyMs`
     - CloudWatch `AWS/Lambda` `Invocations`/`Duration` are emitted automatically — no custom metrics code
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.8, 6.1, 9.1_
-  - [ ] 7.2 Create `demo-harness/src/checkout.ts`
+  - [x] 7.2 Create `demo-harness/src/checkout.ts`
     - `handler(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2>`; pipeline: parse body → validate (`productId` non-empty string; `quantity` positive integer 1..1000) → consult `getFaultFlag()` + `decideFault()` → apply fault or proceed
     - Validation failure → `400`; unknown `productId` → `404`; pg/Prisma connection/timeout error → `503`; any other exception → `500`
     - Faults (applied only when selected): `db-timeout` → wait 3000 ms, return `500`, set the log `error` to `"Postgres connection timeout (<SUPABASE_DB_HOST>:5432)"` using the `SUPABASE_DB_HOST` env var; `error` → return `500` immediately; `latency` → wait `latencyMs`, then run the normal path (same status/body as a healthy request)
@@ -92,16 +93,16 @@ Kiro writes code only. Terraform and `infra/` are out of scope; environment vari
     - CloudWatch metrics are automatic — no custom metrics code
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.4, 3.5, 3.6, 6.2, 9.2_
 
-- [ ] 8. Configure the build
-  - [ ] 8.1 Create `demo-harness/esbuild.config.mjs`
+- [x] 8. Configure the build
+  - [x] 8.1 Create `demo-harness/esbuild.config.mjs`
     - Two entry points: `src/catalog.ts` → `dist/catalog.js` and `src/checkout.ts` → `dist/checkout.js`
     - `format: "esm"`, `platform: "node"`, `target: "node22"`, `bundle: true`, `outdir: "dist"`
     - Mark `@aws-sdk/client-ssm` as `external` (provided by the Lambda runtime); bundle `pg`, `@prisma/adapter-pg`, and the generated Prisma client in
     - `npm run build` produces both bundles in a single invocation
     - _Requirements: 7.1, 8.4, 8.5_
 
-- [ ] 9. Final build verification
-  - [ ] 9.1 Verify type-check and bundle output
+- [x] 9. Final build verification
+  - [x] 9.1 Verify type-check and bundle output
     - Run `npx tsc --noEmit` and confirm it passes under TypeScript strict mode
     - Run `npm run build` and confirm `demo-harness/dist/catalog.js` and `demo-harness/dist/checkout.js` exist as valid ESM bundles targeting Node 22
     - _Requirements: 7.2, 8.4, 8.5_

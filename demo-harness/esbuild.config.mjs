@@ -1,0 +1,23 @@
+import { build } from "esbuild";
+
+// Bundles each Lambda handler into its own ESM file under dist/.
+// @aws-sdk/client-ssm is provided by the Lambda Node 22 runtime.
+// pg, @prisma/adapter-pg and the generated Prisma client are bundled in.
+await build({
+  entryPoints: {
+    catalog: "src/catalog.ts",
+    checkout: "src/checkout.ts",
+  },
+  outdir: "dist",
+  outExtension: { ".js": ".mjs" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+  external: ["@aws-sdk/client-ssm"],
+  // Bundled CJS deps (e.g. pg) call require(); provide it in ESM output.
+  banner: {
+    js: "import { createRequire as __createRequire } from 'module'; const require = __createRequire(import.meta.url);",
+  },
+  logLevel: "info",
+});
