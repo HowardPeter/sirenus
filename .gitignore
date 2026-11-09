@@ -9,3 +9,5 @@ generated
 dist
 *.tsbuildinfo
 .build
+.config.kiro
+task.meta.json
