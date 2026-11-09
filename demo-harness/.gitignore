@@ -1,5 +1,0 @@
-# Generated Prisma client (output of `prisma generate`)
-src/generated/prisma/
-
-# Built Lambda bundles (output of `npm run build`)
-dist/
