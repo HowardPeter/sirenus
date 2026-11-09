@@ -1,0 +1,58 @@
+output "base_url" {
+  description = "Target app base URL. Routes: GET /catalog, POST /checkout."
+  value       = aws_apigatewayv2_stage.default.invoke_url
+}
+
+output "catalog_function_name" {
+  description = "Catalog Lambda name."
+  value       = aws_lambda_function.fn["catalog"].function_name
+}
+
+output "checkout_function_name" {
+  description = "Checkout Lambda name."
+  value       = aws_lambda_function.fn["checkout"].function_name
+}
+
+output "fault_flag_param_name" {
+  description = "SSM parameter the checkout Lambda reads as its fault switch."
+  value       = aws_ssm_parameter.checkout_fault_flag.name
+}
+
+output "api_id" {
+  description = "HTTP API id (the ApiId dimension for M2's 5xx and Latency alarms)."
+  value       = aws_apigatewayv2_api.shop.id
+}
+
+output "checkout_5xx_alarm_name" {
+  description = "POST /checkout 5xx-rate alarm name."
+  value       = aws_cloudwatch_metric_alarm.checkout_5xx_rate.alarm_name
+}
+
+output "checkout_latency_alarm_name" {
+  description = "POST /checkout p95-latency alarm name."
+  value       = aws_cloudwatch_metric_alarm.checkout_latency_p95.alarm_name
+}
+
+output "fault_latency_ms_max" {
+  description = "Upper bound for latencyMs in the fault flag (keeps checkout under its 5 s timeout)."
+  value       = local.fault_latency_ms_max
+}
+
+# Handoff file for Kiro and scripts. Non-sensitive values only: no DB URL or host, no ARNs (they carry the account ID).
+resource "local_file" "outputs" {
+  filename        = "${path.module}/../outputs/demo.json"
+  file_permission = "0644"
+  content = "${jsonencode({
+    region                      = var.region
+    base_url                    = aws_apigatewayv2_stage.default.invoke_url
+    api_id                      = aws_apigatewayv2_api.shop.id
+    stage                       = aws_apigatewayv2_stage.default.name
+    routes                      = values(local.routes)
+    catalog_function_name       = aws_lambda_function.fn["catalog"].function_name
+    checkout_function_name      = aws_lambda_function.fn["checkout"].function_name
+    fault_flag_param_name       = aws_ssm_parameter.checkout_fault_flag.name
+    fault_latency_ms_max        = local.fault_latency_ms_max
+    checkout_5xx_alarm_name     = aws_cloudwatch_metric_alarm.checkout_5xx_rate.alarm_name
+    checkout_latency_alarm_name = aws_cloudwatch_metric_alarm.checkout_latency_p95.alarm_name
+  })}\n"
+}
