@@ -25,9 +25,10 @@ Everything else is read-only for Claude Code:
 - **Golden path is the yardstick** (7 steps in `PROJECT_CONTEXT.md`). Anything outside it, or marked LATER/DROPPED there, waits.
 - **Plugin first:** the core talks only through `contracts/incident-event`. Deleting `infra/demo` and `demo-harness/` must leave the core deployable and accepting fake events.
 - **Fear is data:** every effect is driven by burn rate and time-without-ack. Nothing random.
-- Deploy to **dev only** with the least-privilege profile; demo deploys only via CI. Dev and demo share one account, separated by Terraform state, name prefix and `env` tag.
+- **The owner applies all Terraform manually** with their own credentials. Agents never run `terraform apply`. `infra/demo` has a single env, `demo`.
+- The permissions boundary (`infra/bootstrap`, `workload_boundary_arn`) is needed only if CI deploy is enabled. Until then, leave `workload_boundary_arn` unset.
 - Ask the owner before deleting resources, `terraform destroy`, or force-pushing. Only the owner merges to `main`.
-- Secrets, phone numbers, Connect ARN, IoT certs go in SSM. OIDC only, no static keys.
+- Secrets, phone numbers, Connect ARN, IoT certs go in SSM. OIDC for CI if enabled, no static keys.
 - Commit trailer: `Agent: claude-code`.
 
 ## Stack and tests
