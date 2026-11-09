@@ -10,4 +10,4 @@ dist
 *.tsbuildinfo
 .build
 .config.kiro
-task.meta.json
+tasks.meta.json
