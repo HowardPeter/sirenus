@@ -1,16 +1,1 @@
-{
-  "api_id": "iahu01y8qk",
-  "base_url": "https://iahu01y8qk.execute-api.us-east-1.amazonaws.com/",
-  "catalog_function_name": "sirenus-demo-catalog",
-  "checkout_5xx_alarm_name": "sirenus-demo-checkout-5xx-rate",
-  "checkout_function_name": "sirenus-demo-checkout",
-  "checkout_latency_alarm_name": "sirenus-demo-checkout-latency-p95",
-  "fault_flag_param_name": "/sirenus/demo/checkout-fault-flag",
-  "fault_latency_ms_max": 3000,
-  "region": "us-east-1",
-  "routes": [
-    "GET /catalog",
-    "POST /checkout"
-  ],
-  "stage": "$default"
-}
+{"api_id":"iahu01y8qk","base_url":"https://iahu01y8qk.execute-api.us-east-1.amazonaws.com/","catalog_function_name":"sirenus-demo-catalog","checkout_5xx_alarm_name":"sirenus-demo-checkout-5xx-rate","checkout_function_name":"sirenus-demo-checkout","checkout_latency_alarm_name":"sirenus-demo-checkout-latency-p95","fault_flag_param_name":"/sirenus/demo/checkout-fault-flag","fault_latency_ms_max":3000,"loadgen_function_name":"sirenus-demo-loadgen","loadgen_schedule_name":"sirenus-demo-loadgen","region":"us-east-1","routes":["GET /catalog","POST /checkout"],"stage":"$default"}

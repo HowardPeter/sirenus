@@ -47,3 +47,71 @@ resource "aws_iam_role_policy" "fn" {
   role   = aws_iam_role.fn[each.key].id
   policy = data.aws_iam_policy_document.fn[each.key].json
 }
+
+# --- LOAD GENERATOR ------------------------------------------------------------
+# Execution role: own logs only (no SSM, no lambda:InvokeFunction, no other AWS access).
+
+data "aws_iam_policy_document" "loadgen" {
+  statement {
+    sid       = "WriteOwnLogs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.loadgen.arn}:*"]
+  }
+}
+
+resource "aws_iam_role" "loadgen" {
+  name                 = "${local.name_prefix}-loadgen"
+  description          = "Runtime role for the demo load generator Lambda (logs only)."
+  assume_role_policy   = data.aws_iam_policy_document.lambda_trust.json
+  permissions_boundary = var.workload_boundary_arn # null = no boundary
+
+  tags = { Name = "${local.name_prefix}-loadgen" }
+}
+
+resource "aws_iam_role_policy" "loadgen" {
+  name   = "${local.name_prefix}-loadgen"
+  role   = aws_iam_role.loadgen.id
+  policy = data.aws_iam_policy_document.loadgen.json
+}
+
+# Scheduler role: assumed by EventBridge Scheduler (event_bridge.tf) to invoke the load generator only.
+
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "loadgen_scheduler_trust" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["scheduler.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "loadgen_scheduler" {
+  statement {
+    sid       = "InvokeLoadgenOnly"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [aws_lambda_function.loadgen.arn, "${aws_lambda_function.loadgen.arn}:*"]
+  }
+}
+
+resource "aws_iam_role" "loadgen_scheduler" {
+  name                 = "${local.name_prefix}-loadgen-scheduler"
+  description          = "Assumed by EventBridge Scheduler to invoke the demo load generator only."
+  assume_role_policy   = data.aws_iam_policy_document.loadgen_scheduler_trust.json
+  permissions_boundary = var.workload_boundary_arn # null = no boundary
+
+  tags = { Name = "${local.name_prefix}-loadgen-scheduler" }
+}
+
+resource "aws_iam_role_policy" "loadgen_scheduler" {
+  name   = "${local.name_prefix}-loadgen-scheduler"
+  role   = aws_iam_role.loadgen_scheduler.id
+  policy = data.aws_iam_policy_document.loadgen_scheduler.json
+}

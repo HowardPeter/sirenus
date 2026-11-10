@@ -125,3 +125,29 @@ variable "alarm_sns_topic_arn" {
   type        = string
   default     = null
 }
+
+# --- LOAD GENERATOR ------------------------------------------------------------
+
+variable "loadgen_enabled" {
+  description = "Turns on the load generator's 1-minute schedule. Keep false except during M2 tests and drills."
+  type        = bool
+  default     = false
+}
+
+variable "loadgen_checkout_per_min" {
+  description = "POST /checkout requests the load generator sends per minute. Must be >= checkout_5xx_min_requests for the 5xx alarm to evaluate."
+  type        = number
+  default     = 20
+}
+
+variable "loadgen_catalog_per_min" {
+  description = "GET /catalog requests the load generator sends per minute."
+  type        = number
+  default     = 30
+}
+
+variable "loadgen_reserved_concurrency" {
+  description = "Reserved concurrency for the load generator. -1 = no reservation (the account limit is too low to reserve; use 1 once it is raised so runs never overlap)."
+  type        = number
+  default     = -1
+}

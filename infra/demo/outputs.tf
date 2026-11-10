@@ -38,6 +38,21 @@ output "fault_latency_ms_max" {
   value       = local.fault_latency_ms_max
 }
 
+output "loadgen_function_name" {
+  description = "Load generator Lambda name."
+  value       = aws_lambda_function.loadgen.function_name
+}
+
+output "loadgen_function_arn" {
+  description = "Load generator Lambda ARN (the Scheduler target)."
+  value       = aws_lambda_function.loadgen.arn
+}
+
+output "loadgen_schedule_name" {
+  description = "EventBridge Scheduler schedule (group default) that drives the load generator. Drills enable/disable it by name."
+  value       = aws_scheduler_schedule.loadgen.name
+}
+
 # Handoff file for Kiro and scripts. Non-sensitive values only: no DB URL or host, no ARNs (they carry the account ID).
 resource "local_file" "outputs" {
   filename        = "${path.module}/../outputs/demo.json"
@@ -54,5 +69,7 @@ resource "local_file" "outputs" {
     fault_latency_ms_max        = local.fault_latency_ms_max
     checkout_5xx_alarm_name     = aws_cloudwatch_metric_alarm.checkout_5xx_rate.alarm_name
     checkout_latency_alarm_name = aws_cloudwatch_metric_alarm.checkout_latency_p95.alarm_name
+    loadgen_function_name       = aws_lambda_function.loadgen.function_name
+    loadgen_schedule_name       = aws_scheduler_schedule.loadgen.name
   })}\n"
 }
