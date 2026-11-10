@@ -71,7 +71,7 @@ variable "checkout_5xx_rate_threshold_pct" {
 }
 
 variable "checkout_5xx_min_requests" {
-  description = "Minimum POST /checkout requests in a period before its 5xx rate counts; below this the rate is treated as 0."
+  description = "Minimum POST /checkout requests in a 5xx-rate period or a burn-rate window before the ratio counts; below this it is treated as 0."
   type        = number
   default     = 10
 
@@ -81,14 +81,62 @@ variable "checkout_5xx_min_requests" {
   }
 }
 
-variable "checkout_latency_p95_threshold_ms" {
-  description = "POST /checkout p95 latency (ms) at or above which the alarm fires. Warm baseline: p50 26 ms, p99 145 ms."
+variable "checkout_latency_p99_threshold_ms" {
+  description = "POST /checkout p99 latency (ms) at or above which the alarm fires. M1 warm baseline p99 145 ms; 1000 ms is ~7x that, so warm jitter never trips it and a latency fault of 1000-3000 ms does. Keep it under fault_latency_ms_max (3000) or the latency fault cannot page."
   type        = number
-  default     = 400
+  default     = 1000
 
   validation {
-    condition     = var.checkout_latency_p95_threshold_ms > 0
-    error_message = "checkout_latency_p95_threshold_ms must be positive."
+    condition     = var.checkout_latency_p99_threshold_ms > 0 && var.checkout_latency_p99_threshold_ms < 3000
+    error_message = "checkout_latency_p99_threshold_ms must be in (0, 3000): the fault switch adds at most 3000 ms."
+  }
+}
+
+variable "checkout_slo_pct" {
+  description = "POST /checkout availability SLO in percent (non-5xx / all requests). The error budget is 100 minus this."
+  type        = number
+  default     = 99
+
+  validation {
+    condition     = var.checkout_slo_pct > 0 && var.checkout_slo_pct < 100
+    error_message = "checkout_slo_pct must be in (0, 100)."
+  }
+}
+
+variable "checkout_burn_rate_threshold" {
+  description = "Burn-rate multiple (x error budget) at or above which each burn window breaches. 14.4 is the SRE fast-burn page. Must be reachable: below 100 / (100 - SLO)."
+  type        = number
+  default     = 14.4
+
+  validation {
+    condition     = var.checkout_burn_rate_threshold > 0 && var.checkout_burn_rate_threshold * (100 - var.checkout_slo_pct) < 100
+    error_message = "checkout_burn_rate_threshold must be positive and below 100 / (100 - checkout_slo_pct), or even 100% errors never breach."
+  }
+}
+
+variable "checkout_burn_short_window_seconds" {
+  description = "Short burn-rate window in seconds (the alarm period, evaluated every minute on a sliding window). Sets how fast the page clears. See the math in alarms.tf."
+  type        = number
+  default     = 120
+
+  validation {
+    condition     = var.checkout_burn_short_window_seconds >= 60 && var.checkout_burn_short_window_seconds % 60 == 0
+    error_message = "checkout_burn_short_window_seconds must be a multiple of 60."
+  }
+}
+
+variable "checkout_burn_long_window_seconds" {
+  description = "Long burn-rate window in seconds. Sets how fast the page fires: keep it <= 6000 / burn threshold seconds (100 / B minutes) so one full bad minute is enough. See the math in alarms.tf."
+  type        = number
+  default     = 360
+
+  validation {
+    condition = (
+      var.checkout_burn_long_window_seconds % 60 == 0 &&
+      var.checkout_burn_long_window_seconds > var.checkout_burn_short_window_seconds &&
+      var.checkout_burn_long_window_seconds <= 86400
+    )
+    error_message = "checkout_burn_long_window_seconds must be a multiple of 60, longer than the short window, and at most 86400."
   }
 }
 
