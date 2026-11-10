@@ -4,7 +4,7 @@
 
 The demo-harness target app is a small e-commerce API: two Lambda functions (`GET /catalog`, `POST /checkout`) behind an API Gateway HTTP API, reading and writing Supabase Postgres through Prisma 7. Everything lives under `demo-harness/` and imports nothing from `services/`, `web/`, `firmware/`, or `mcp/`. A fault switch (JSON flag in SSM, checkout-only, fail-open) lets a drill operator degrade checkout so CloudWatch alarms fire without touching the deployment or FIS.
 
-The implementation is built bottom-up: project scaffold and dependencies first, then the Prisma schema and generated client, then the shared library modules and seed script, then the two Lambda handlers, then the per-handler esbuild config, and finally a build verification checkpoint. There are no tests in this spec; the only verification is `npx tsc --noEmit` (TypeScript strict) and `npm run build` producing `dist/catalog.js` and `dist/checkout.js`.
+The implementation is built bottom-up: project scaffold and dependencies first, then the Prisma schema and generated client, then the shared library modules and seed script, then the two Lambda handlers, then the per-handler esbuild config, and finally a build verification checkpoint. Tasks 1 to 9 have no tests; their verification is `npx tsc --noEmit` (TypeScript strict) and `npm run build` producing `dist/catalog.mjs` and `dist/checkout.mjs` (ESM). Tasks 10 to 15 add the Load_Generator (pure core, Lambda entry point, ESM bundle `dist/loadgen.mjs`), the shared Seed_Fixture, and the Reset_Script. They also have no tests; they are verified the same way, with `npx tsc --noEmit` and `npm run build` also producing `dist/loadgen.mjs`.
 
 Kiro writes code only. Terraform and `infra/` are out of scope; environment variables, IAM permissions, and bundle paths are enumerated in the design doc (fulfilling Requirement 10), not produced as code.
 
@@ -95,8 +95,9 @@ Kiro writes code only. Terraform and `infra/` are out of scope; environment vari
 
 - [x] 8. Configure the build
   - [x] 8.1 Create `demo-harness/esbuild.config.mjs`
-    - Two entry points: `src/catalog.ts` → `dist/catalog.js` and `src/checkout.ts` → `dist/checkout.js`
-    - `format: "esm"`, `platform: "node"`, `target: "node22"`, `bundle: true`, `outdir: "dist"`
+    - Two entry points: `src/catalog.ts` → `dist/catalog.mjs` and `src/checkout.ts` → `dist/checkout.mjs`
+    - `format: "esm"`, `platform: "node"`, `target: "node22"`, `bundle: true`, `outdir: "dist"`, `outExtension: { ".js": ".mjs" }`
+    - A `banner` that defines `require` with `createRequire(import.meta.url)`, because bundled CommonJS dependencies such as `pg` call `require()` in ESM output
     - Mark `@aws-sdk/client-ssm` as `external` (provided by the Lambda runtime); bundle `pg`, `@prisma/adapter-pg`, and the generated Prisma client in
     - `npm run build` produces both bundles in a single invocation
     - _Requirements: 7.1, 8.4, 8.5_
@@ -104,15 +105,88 @@ Kiro writes code only. Terraform and `infra/` are out of scope; environment vari
 - [x] 9. Final build verification
   - [x] 9.1 Verify type-check and bundle output
     - Run `npx tsc --noEmit` and confirm it passes under TypeScript strict mode
-    - Run `npm run build` and confirm `demo-harness/dist/catalog.js` and `demo-harness/dist/checkout.js` exist as valid ESM bundles targeting Node 22
+    - Run `npm run build` and confirm `demo-harness/dist/catalog.mjs` and `demo-harness/dist/checkout.mjs` exist as valid ESM bundles targeting Node 22
     - _Requirements: 7.2, 8.4, 8.5_
+
+- [x] 10. Add build tooling and the Seed_Fixture
+  - [x] 10.1 Update `demo-harness/package.json` and `tsconfig.json` for the reset task
+    - Add scripts: `"typecheck": "tsc --noEmit"` and `"reset": "tsx scripts/reset.ts"`
+    - Update `tsconfig.json` `include` to cover `src/**/*.ts`, `scripts/**/*.ts`, `prisma/seed.ts`, and `prisma.config.ts` (excluding `dist/` and `src/generated/prisma/`)
+    - Add nothing to `dependencies`
+    - Run `npm install`
+    - _Requirements: 13.2, 13.4, 13.5, 13.6_
+  - [x] 10.2 Create `demo-harness/scripts/seed-fixture.ts` and refactor the seed script to use it
+    - Data-only module with NO imports: `SeedProduct` interface (`id`, `name`, `price`, `stock`) and `SEEDED_PRODUCTS: readonly SeedProduct[]` with at least 5 products (`prod-001`, `prod-002`, ...), each with non-empty `name`, `price > 0`, integer `stock >= 0`
+    - Move the product data out of `prisma/seed.ts`; `seed.ts` imports `SEEDED_PRODUCTS` and upserts from it (keep its `DIRECT_URL` adapter, order seeding, stdout count, and non-zero exit on failure). Derive seeded orders' `productId`/`totalPrice` from the fixture so no product id, price, or stock literal remains in `seed.ts`
+    - _Requirements: 5.1, 5.2, 13.3, 13.6_
+
+- [x] 11. Implement the Load_Generator core (`src/lib/loadgen-core.ts`)
+  - [x] 11.1 Create types, constants, and `parseConfig`
+    - Export `Route`, `OutcomeStatus`, `LoadGenConfig`, `PlannedRequest`, `Outcome`, `RunSummary`, `RunnerDeps`, and constants `RUN_WINDOW_MS = 50_000`, `MAX_IN_FLIGHT = 3`, `REQUEST_TIMEOUT_MS = 4_000`
+    - `parseConfig(env)`: error if `BASE_URL` missing/empty; `CHECKOUT_PER_MIN` / `CATALOG_PER_MIN` default to 20 / 30 only when `undefined`; a set value is valid only if it matches `^\d+$` and is a safe integer (`0` valid; empty, `-1`, `1.5`, `abc`, `1e2` invalid); collect all errors into one message
+    - Document in a code comment that both counts are requests per Invocation, which is also per minute because the Scheduler fires once a minute; never scale them by the Run_Window
+    - Use only Node built-ins; no new runtime dependencies and no AWS SDK import
+    - _Requirements: 11.3, 11.4, 11.5, 11.6, 11.12, 11.13, 11.14_
+  - [x] 11.2 Implement `buildSchedule`, `percentile`, and `summarize`
+    - `buildSchedule(config)`: per route with count `n > 0`, request `i` has `offsetMs = i * RUN_WINDOW_MS / n`; merge and sort by `offsetMs` with catalog first on ties; checkout `productId` round-robin from `SEEDED_PRODUCTS` (import `../../scripts/seed-fixture`); count `0` yields none
+    - `percentile(sorted, p)`: nearest-rank `v[ceil(p/100 * n) - 1]`, `null` for empty
+    - `summarize(config, outcomes, elapsedMs)`: `type: "loadgen_summary"`, `runWindowMs`, `elapsedMs`, `planned`, `counts[route][statusKey]` (HTTP status string, `"error"`, `"timeout"`, `"cut"`), `p50`/`p99` over outcomes with `completed: true` only (`null` when none); both routes always present; `summarize(null, [], 0)` yields an empty summary
+    - _Requirements: 11.2, 11.5, 11.7, 12.1, 12.2, 12.3, 12.4_
+  - [x] 11.3 Implement `runLoad(config, deps)` with injected `fetch`, `now`, `sleep`
+    - One window `AbortController` aborted at `RUN_WINDOW_MS`; start requests in schedule order, sleeping until each `offsetMs`; at most 3 in flight (wait for a free slot, start late rather than skip); never start a request at or after the window end
+    - Abort the window controller at `RUN_WINDOW_MS` with a dedicated sentinel reason (`Error("run window ended")`)
+    - Per-request signal is `AbortSignal.any([windowSignal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])`; when `fetch` rejects, classify by the combined signal's `reason` (the source that aborted first): `TimeoutError` → `"timeout"` (real 4 s timeout), the window sentinel → `"cut"` (still in flight when the window ended), any other rejection → `"error"`; any HTTP response is recorded as its status with `completed: true` (non-2xx are outcomes, not exceptions). `"error"`, `"timeout"`, and `"cut"` all have `completed: false`
+    - Checkout requests send `POST` JSON `{ productId, quantity: 1 }`; catalog sends `GET`; all requests go through the injected `fetch` to `BASE_URL` only (no AWS SDK, no direct Lambda invoke)
+    - Never retry; a non-2xx status (including any 4xx) is recorded under its status like any other outcome
+    - Never throw: wrap each request in try/catch; return exactly one `Outcome` per started request; resolve before 55 s
+    - _Requirements: 11.1, 11.2, 11.8, 11.9, 11.10, 11.11, 11.14, 11.15, 12.2, 12.5_
+
+- [x] 12. Implement the Load_Generator Lambda entry point
+  - [x] 12.1 Create `demo-harness/src/loadgen.ts`
+    - `export const handler = async (): Promise<void>`; ignore the event payload
+    - Call `parseConfig(process.env)`; on error `console.error` the message, log `summarize(null, [], 0)` as the single Run_Summary, send no requests, return normally
+    - Otherwise call `runLoad` with real `fetch`, `Date.now`, and a `setTimeout`-based sleep that honors the abort signal; `console.log(JSON.stringify(summarize(...)))` exactly once
+    - Use `try/finally` so exactly one summary line is logged even on unexpected errors, and the handler never throws
+    - _Requirements: 11.1, 11.6, 12.1, 12.5_
+
+- [x] 13. Implement the Reset_Script
+  - [x] 13.1 Create `demo-harness/scripts/reset.ts` (dry-run by default)
+    - Pure helpers, no I/O: `parseArgs(argv)` (accepts no argument or exactly `--yes`; anything else is an error), `hostOf(connectionString)` (`new URL(...).hostname`, `null` if unparseable), `diffStock(fixture, current)` (fixture products whose current `stock` differs, as `{ id, from, to }`)
+    - `planReset(prisma, fixture)`: read-only; `order.count()` plus `product.findMany` on the fixture ids; returns `{ ordersToDelete, stockChanges }`. Fixture products absent from the table are skipped, never created
+    - `applyReset(prisma, fixture)`: one `prisma.$transaction`: `order.deleteMany({})` (keep `count`), then per fixture product `product.updateMany({ where: { id, NOT: { stock } }, data: { stock } })` summing `count`; write only `stock`
+    - Main block, in this order and before any database client exists: (1) `parseArgs`, on error print usage to stderr and exit non-zero; (2) read `process.env.DIRECT_URL` only (never `DATABASE_URL`), if missing or empty print an error to stderr and exit non-zero; (3) `hostOf`, on `null` print a generic error (never the string) and exit non-zero; (4) create the `PrismaPg` adapter and `PrismaClient` on `DIRECT_URL` (not `src/lib/db.ts`)
+    - Without `--yes`: call `planReset` only and print `DRY RUN: no changes made.`, `Database host: <host>`, `Orders that would be deleted: <n>`, `Products whose stock would be reset: <m>` with one `<id>: <from> -> <to>` line each, and `Run again with --yes to apply.`; exit 0. No write call is reachable on this path
+    - With `--yes`: call `applyReset`, print `Database host: <host>` and `Deleted <n> orders, restored stock on <m> products`; exit 0
+    - On any error print the error message only (never the connection string) to stderr and exit non-zero; always `$disconnect()`
+    - Do not edit `prisma/seed.ts` or the Seed_Fixture; `SEEDED_PRODUCTS` is imported from `scripts/seed-fixture.ts`
+    - _Requirements: 13.3, 13.4, 13.5, 13.7, 13.8, 13.9, 13.10, 13.11, 13.12, 13.13, 13.14_
+
+- [x] 14. Configure the Load_Generator build
+  - [x] 14.1 Update `demo-harness/esbuild.config.mjs` with a separate Load_Generator build
+    - Add a second esbuild call: entry `src/loadgen.ts`, `format: "esm"`, `platform: "node"`, `target: "node22"`, `bundle: true`, `outfile: "dist/loadgen.mjs"`, nothing external (bundles `scripts/seed-fixture.ts`)
+    - Leave the existing catalog/checkout build call unchanged (ESM, `outExtension` `.mjs`, `createRequire` banner, `@aws-sdk/client-ssm` external); do not copy its banner or externals into the loadgen call. `npm run build` produces `dist/catalog.mjs`, `dist/checkout.mjs`, and `dist/loadgen.mjs`
+    - _Requirements: 13.1, 8.4, 8.5_
+
+- [x] 15. Final verification for the Load_Generator work
+  - [x] 15.1 Verify type-check and bundle output
+    - Run `npx tsc --noEmit` (strict) and confirm it covers `src/`, `scripts/`, and `prisma/seed.ts`
+    - Run `npm run build` and confirm `dist/loadgen.mjs` exists as a separate ESM bundle alongside the two existing bundles `dist/catalog.mjs` and `dist/checkout.mjs`, and that the two existing bundles still build with the same settings (the esbuild call for them is unchanged in `git diff`)
+    - Confirm `package.json` `dependencies` did not grow because of the Load_Generator, and that `dist/loadgen.mjs` contains no `@aws-sdk` import
+    - Run the two Reset_Script refusals, which need no database: `npm run reset -- --bogus` must exit non-zero with a usage message, and `DIRECT_URL= npm run reset` must exit non-zero with an error. Do not run `npm run reset` with a real `DIRECT_URL` or with `--yes` without asking the user first
+    - Run `git diff --stat` and confirm `src/catalog.ts`, `src/checkout.ts`, `prisma/schema.prisma`, and `prisma/seed.ts` are unchanged
+    - Ensure the checks pass, ask the user if questions arise.
+    - _Requirements: 11.12, 11.14, 13.1, 13.2, 13.5, 13.6, 13.12, 13.13, 13.14_
 
 ## Notes
 
-- **No tests in this spec.** The design has no Correctness Properties section, so there are no property-based test sub-tasks and no unit test sub-tasks. The only verification is `npx tsc --noEmit` and `npm run build` (task 9.1).
-- **Requirement 10 is fulfilled by the design doc**, not by code. It enumerates environment variables (`DATABASE_URL`, `DIRECT_URL`, `FAULT_FLAG_PARAM`, `SUPABASE_DB_HOST`, `AWS_REGION`), IAM permissions (`ssm:GetParameter` on the fault flag parameter for the checkout role; `AWSLambdaBasicExecutionRole` for both), and bundle paths (`demo-harness/dist/catalog.js`, `demo-harness/dist/checkout.js`), and states Terraform/`infra/` are out of scope. No implementation task is needed for it.
+- **No tests for Requirements 11 to 13.** The user decided the Load_Generator, Seed_Fixture, and Reset_Script work (tasks 10 to 15) needs no automated tests. Like tasks 1 to 9, it is verified only by `npx tsc --noEmit` and `npm run build` (tasks 9.1 and 15.1).
+- **Requirement 14 is fulfilled by the design doc**, not by code. The "Load_Generator deliverables" section of `design.md` lists env vars with defaults, the `dist/loadgen.mjs` bundle path, Scheduler needs (`rate(1 minute)`, target ARN, `lambda:InvokeFunction` on the Scheduler's role, schedule DISABLED by default via `loadgen_enabled = false` and enabled only for M2 tests and drills, schedule name output), and Lambda needs (timeout of at least 60 s, reserved concurrency 1, logs-only IAM). No implementation task is needed, and no Terraform or `infra/` file is edited; the Scheduler, Lambda resources, and permissions are asks for Claude Code.
+- **No tasks touch M1.** M1 is deployed and baselined. No task in this plan changes `src/catalog.ts`, `src/checkout.ts`, `prisma/schema.prisma`, `prisma/seed.ts`, or the Seed_Fixture data (Requirement 13.14). Task 10.2 is already done: `seed.ts` imports `SEEDED_PRODUCTS` from `scripts/seed-fixture.ts`, so Requirement 13.3 holds with no further change.
+- **Checkout does not check stock.** The deployed Checkout_Handler never reads or changes `stock`, so there is no out-of-stock response and no stock-sizing rule for the Seed_Fixture. The Load_Generator treats every status the same way. Reset still restores `stock` to fixture values.
+- **Reset safety.** `npm run reset` is a dry-run. Only `npm run reset -- --yes` deletes orders and resets stock, and it reads `DIRECT_URL` only.
+- **No new runtime dependencies.** The Load_Generator uses Node 22 built-in `fetch`, `AbortController`, and `AbortSignal.timeout`, and nothing is added to `dependencies` (Requirement 11.12). No test packages are added.
+- **Requirement 10 is fulfilled by the design doc**, not by code. It enumerates environment variables (`DATABASE_URL`, `DIRECT_URL`, `FAULT_FLAG_PARAM`, `SUPABASE_DB_HOST`, `AWS_REGION`), IAM permissions (`ssm:GetParameter` on the fault flag parameter for the checkout role; `AWSLambdaBasicExecutionRole` for both), and bundle paths (`demo-harness/dist/catalog.mjs`, `demo-harness/dist/checkout.mjs`), and states Terraform/`infra/` are out of scope. No implementation task is needed for it.
 - **CloudWatch observability (Requirement 6) needs no custom code.** Lambda emits `AWS/Lambda` `Invocations` and `Duration` automatically. Handlers return 5xx responses normally rather than throwing, because the drill's 5xx alarm watches the API Gateway `5xx` metric, not the Lambda `Errors` metric.
-- **Design deviation from Requirement 7.4:** the requirement names `src/seed.ts`, but the design (and Prisma's `db seed` convention) places the seed script at `demo-harness/prisma/seed.ts`. The implementation follows the design; the owner may want to update Requirement 7.4's path.
 - **Design deviation from Requirement 8.1:** the requirement specifies `connection_limit=1` and `pgbouncer=true` as URL parameters, but those are Prisma 6 concepts not used in Prisma 7. The design instead sets `max: 1`, `connectionTimeoutMillis: 2000`, and `query_timeout: 2000` on the `PrismaPg` adapter, achieving the same single-connection-per-warm-container intent. The implementation follows the design; the owner may want to update Requirement 8.1's wording.
 - **`SUPABASE_DB_HOST` is required for checkout** because the transaction pooler host in `DATABASE_URL` differs from the direct database host used in the `db-timeout` error string; it cannot be inferred from the connection string.
 - **Commit trailer:** `Agent: kiro`.
@@ -128,7 +202,15 @@ Kiro writes code only. Terraform and `infra/` are out of scope; environment vari
     { "id": 3, "tasks": ["4.1", "4.2", "4.3", "4.4", "5.1"] },
     { "id": 4, "tasks": ["7.1", "7.2"] },
     { "id": 5, "tasks": ["8.1"] },
-    { "id": 6, "tasks": ["9.1"] }
+    { "id": 6, "tasks": ["9.1"] },
+    { "id": 7, "tasks": ["10.1"] },
+    { "id": 8, "tasks": ["10.2"] },
+    { "id": 9, "tasks": ["11.1", "13.1"] },
+    { "id": 10, "tasks": ["11.2"] },
+    { "id": 11, "tasks": ["11.3"] },
+    { "id": 12, "tasks": ["12.1"] },
+    { "id": 13, "tasks": ["14.1"] },
+    { "id": 14, "tasks": ["15.1"] }
   ]
 }
 ```
