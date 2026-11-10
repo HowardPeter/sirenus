@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.js";
+import { SEEDED_PRODUCTS } from "../scripts/seed-fixture.js";
 
 // Own client on the direct/session connection (DIRECT_URL), not the runtime pooler.
 const connectionString = process.env.DIRECT_URL;
@@ -13,41 +14,34 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
 
-const products = [
-  { id: "prod-001", name: "Widget", price: 9.99, stock: 100 },
-  { id: "prod-002", name: "Gadget", price: 19.5, stock: 50 },
-  { id: "prod-003", name: "Gizmo", price: 4.25, stock: 200 },
-  { id: "prod-004", name: "Doohickey", price: 49, stock: 10 },
-  { id: "prod-005", name: "Thingamajig", price: 129.99, stock: 0 },
-  { id: "prod-006", name: "Whatchamacallit", price: 2.75, stock: 500 },
-];
+const products = SEEDED_PRODUCTS;
 
-// Orders reference products by id; totalPrice is computed from product data.
+// Orders reference fixture products by position; id and totalPrice come from the fixture.
 const orderSpecs = [
-  { productId: "prod-001", quantity: 1 },
-  { productId: "prod-001", quantity: 3 },
-  { productId: "prod-002", quantity: 2 },
-  { productId: "prod-002", quantity: 1 },
-  { productId: "prod-003", quantity: 4 },
-  { productId: "prod-003", quantity: 10 },
-  { productId: "prod-004", quantity: 1 },
-  { productId: "prod-005", quantity: 2 },
-  { productId: "prod-006", quantity: 6 },
-  { productId: "prod-006", quantity: 12 },
-  { productId: "prod-004", quantity: 3 },
-  { productId: "prod-001", quantity: 5 },
+  { productIndex: 0, quantity: 1 },
+  { productIndex: 0, quantity: 3 },
+  { productIndex: 1, quantity: 2 },
+  { productIndex: 1, quantity: 1 },
+  { productIndex: 2, quantity: 4 },
+  { productIndex: 2, quantity: 10 },
+  { productIndex: 3, quantity: 1 },
+  { productIndex: 4, quantity: 2 },
+  { productIndex: 5, quantity: 6 },
+  { productIndex: 5, quantity: 12 },
+  { productIndex: 3, quantity: 3 },
+  { productIndex: 0, quantity: 5 },
 ];
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 const orders = orderSpecs.map((spec, i) => {
-  const product = products.find((p) => p.id === spec.productId);
+  const product = products[spec.productIndex];
   if (!product) {
-    throw new Error(`Order references unknown product ${spec.productId}`);
+    throw new Error(`Order references unknown product index ${spec.productIndex}`);
   }
   return {
     id: `order-${String(i + 1).padStart(3, "0")}`,
-    productId: spec.productId,
+    productId: product.id,
     quantity: spec.quantity,
     totalPrice: round2(product.price * spec.quantity),
   };

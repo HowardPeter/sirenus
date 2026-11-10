@@ -6,6 +6,8 @@
   "description": "Sirenus Nightmare Drill target app: a small e-commerce API on Lambda + Supabase Postgres (Prisma 7).",
   "scripts": {
     "build": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "reset": "tsx scripts/reset.ts",
     "prisma:generate": "prisma generate",
     "prisma:seed": "prisma db seed"
   },

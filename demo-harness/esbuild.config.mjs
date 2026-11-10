@@ -21,3 +21,14 @@ await build({
   },
   logLevel: "info",
 });
+
+// Load_Generator: separate bundle, nothing external (includes scripts/seed-fixture.ts).
+await build({
+  entryPoints: ["src/loadgen.ts"],
+  outfile: "dist/loadgen.mjs",
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+  logLevel: "info",
+});
