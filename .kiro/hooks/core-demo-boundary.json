@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Core/demo boundary",
+      "description": "Core code (services/, web/) must never depend on demo props (demo-harness/, infra/demo).",
+      "trigger": "PostFileSave",
+      "matcher": "(services/.*[^/]*\\.ts$|web/src/.*[^/]*\\.ts$|web/src/.*[^/]*\\.tsx$|services/package\\.json$|web/package\\.json$)",
+      "action": {
+        "type": "agent",
+        "prompt": "Check the file just saved against the plugin-first rule: deleting demo-harness/ and infra/demo/ must leave the core deployable. Flag any import, relative path, package dependency, hard-coded resource name or env var that points into demo-harness/ or infra/demo (e.g. target app, load gen, FIS template names). The core may only learn about alert sources through incident events from contracts/incident-event. Report 'boundary OK' if nothing is wrong."
+      },
+      "enabled": true
+    }
+  ]
+}
