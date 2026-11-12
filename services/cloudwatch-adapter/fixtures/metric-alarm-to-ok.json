@@ -1,0 +1,43 @@
+{
+  "version": "0",
+  "id": "00000000-0000-4000-8000-000000000002",
+  "detail-type": "CloudWatch Alarm State Change",
+  "source": "aws.cloudwatch",
+  "account": "111122223333",
+  "time": "2026-11-03T08:11:30Z",
+  "region": "us-east-1",
+  "resources": [
+    "arn:aws:cloudwatch:us-east-1:111122223333:alarm:example-service-errors"
+  ],
+  "detail": {
+    "alarmName": "example-service-errors",
+    "state": {
+      "value": "OK",
+      "reason": "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (03/11/26 08:14:00)] was not greater than the threshold (5.0) (minimum 1 datapoint for ALARM -> OK transition).",
+      "timestamp": "2026-11-03T08:11:30.123+0000"
+    },
+    "previousState": {
+      "value": "ALARM",
+      "reason": "Threshold Crossed: 1 out of the last 1 datapoints [12.0 (03/11/26 08:14:00)] was greater than the threshold (5.0) (minimum 1 datapoint for OK -> ALARM transition).",
+      "timestamp": "2026-11-03T08:00:00.000+0000"
+    },
+    "configuration": {
+      "description": "Example service error count is above threshold.",
+      "metrics": [
+        {
+          "id": "errors",
+          "metricStat": {
+            "metric": {
+              "namespace": "Example/Service",
+              "name": "Errors",
+              "dimensions": {}
+            },
+            "period": 60,
+            "stat": "Sum"
+          },
+          "returnData": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+# --- Logs ----------------------------------------------------------------------
+# One group per Lambda: scripts/golden-path counts incident_event_sent (adapter)
+# and incident_event_received (ingest) here.
+
+resource "aws_cloudwatch_log_group" "fn" {
+  #checkov:skip=CKV_AWS_158:Logs hold no secrets or contact data (contract forbids it); AWS-managed encryption is enough.
+  #checkov:skip=CKV_AWS_338:Short retention keeps cost down.
+  for_each = local.functions
+
+  name              = "/aws/lambda/${local.name_prefix}-${each.key}"
+  retention_in_days = var.log_retention_days
+
+  tags = { Name = "${local.name_prefix}-${each.key}" }
+}
+
+resource "aws_cloudwatch_log_group" "api_access" {
+  #checkov:skip=CKV_AWS_158:Access logs hold no secrets; AWS-managed encryption is enough.
+  #checkov:skip=CKV_AWS_338:Short retention keeps cost down.
+  name              = "/aws/apigateway/${local.name_prefix}-core"
+  retention_in_days = var.log_retention_days
+
+  tags = { Name = "${local.name_prefix}-core-access" }
+}
