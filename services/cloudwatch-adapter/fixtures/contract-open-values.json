@@ -1,0 +1,28 @@
+{
+  "version": "0",
+  "id": "6a7e8d4f-3b1c-4e2a-9f0d-1c2b3a4d5e6f",
+  "detail-type": "CloudWatch Alarm State Change",
+  "source": "aws.cloudwatch",
+  "account": "111122223333",
+  "time": "2026-11-03T08:15:30Z",
+  "region": "us-east-1",
+  "resources": [
+    "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-target-page"
+  ],
+  "detail": {
+    "alarmName": "sirenus-dev-target-page",
+    "state": {
+      "value": "ALARM",
+      "reason": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-burn-rate transitioned to ALARM",
+      "timestamp": "2026-11-03T08:15:30.123+0000"
+    },
+    "previousState": {
+      "value": "OK",
+      "timestamp": "2026-11-03T08:15:30.123+0000"
+    },
+    "configuration": {
+      "alarmRule": "ALARM(example-service-burn-rate)",
+      "description": "Target API is burning its error budget in both windows."
+    }
+  }
+}

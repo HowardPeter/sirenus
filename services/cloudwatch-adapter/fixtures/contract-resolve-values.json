@@ -1,0 +1,27 @@
+{
+  "version": "0",
+  "id": "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f",
+  "detail-type": "CloudWatch Alarm State Change",
+  "source": "aws.cloudwatch",
+  "account": "111122223333",
+  "time": "2026-11-03T08:31:02Z",
+  "region": "us-east-1",
+  "resources": [
+    "arn:aws:cloudwatch:us-east-1:111122223333:alarm:sirenus-dev-target-page"
+  ],
+  "detail": {
+    "alarmName": "sirenus-dev-target-page",
+    "state": {
+      "value": "OK",
+      "timestamp": "2026-11-03T08:31:02.456+0000"
+    },
+    "previousState": {
+      "value": "ALARM",
+      "timestamp": "2026-11-03T08:31:02.456+0000"
+    },
+    "configuration": {
+      "alarmRule": "ALARM(example-service-burn-rate)",
+      "description": "Target API error budget burn is back under threshold."
+    }
+  }
+}

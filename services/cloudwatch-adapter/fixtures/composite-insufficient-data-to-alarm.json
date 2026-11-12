@@ -1,0 +1,30 @@
+{
+  "version": "0",
+  "id": "00000000-0000-4000-8000-000000000010",
+  "detail-type": "CloudWatch Alarm State Change",
+  "source": "aws.cloudwatch",
+  "account": "111122223333",
+  "time": "2026-11-03T08:14:30Z",
+  "region": "us-east-1",
+  "resources": [
+    "arn:aws:cloudwatch:us-east-1:111122223333:alarm:example-service-page"
+  ],
+  "detail": {
+    "alarmName": "example-service-page",
+    "state": {
+      "value": "ALARM",
+      "reason": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:example-service-burn-rate transitioned to ALARM",
+      "timestamp": "2026-11-03T08:14:30.123+0000"
+    },
+    "previousState": {
+      "value": "INSUFFICIENT_DATA",
+      "reason": "arn:aws:cloudwatch:us-east-1:111122223333:alarm:example-service-burn-rate transitioned to INSUFFICIENT_DATA",
+      "timestamp": "2026-11-03T08:00:00.000+0000"
+    },
+    "configuration": {
+      "alarmRule": "ALARM(example-service-burn-rate)",
+      "actionsSuppressor": null,
+      "description": "Example service is burning its error budget."
+    }
+  }
+}
