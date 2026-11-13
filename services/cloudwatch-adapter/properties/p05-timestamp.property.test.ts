@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 5: Timestamp normalization preserves the instant
+// Feature: escalation-adapter, Property 5: Timestamp normalization preserves the instant
 // **Validates: Requirements 7.2, 7.3, 7.4**
 import fc from "fast-check";
 import { describe, it, expect } from "vitest";

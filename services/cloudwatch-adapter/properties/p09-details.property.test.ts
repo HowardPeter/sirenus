@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 9: Details hold only the three keys
+// Feature: escalation-adapter, Property 9: Details hold only the three keys
 // **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5, 9.6**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -52,7 +52,7 @@ const variedEventArb = fc
     return { cw, unique };
   });
 
-describe("Feature: escalation-engine, Property 9: Details hold only the three keys", () => {
+describe("Feature: escalation-adapter, Property 9: Details hold only the three keys", () => {
   it("has only the allowed keys, each present iff its source is a non-empty string", () => {
     fc.assert(
       fc.property(variedEventArb, ({ cw }) => {

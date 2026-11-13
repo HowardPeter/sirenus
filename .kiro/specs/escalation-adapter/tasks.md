@@ -1,4 +1,4 @@
-# Implementation Plan: escalation-engine (M2 Detection, code side)
+# Implementation Plan: escalation-adapter (M2 Detection, code side)
 
 ## Overview
 

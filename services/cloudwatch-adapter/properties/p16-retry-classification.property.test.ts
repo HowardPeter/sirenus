@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 16: Retry classification
+// Feature: escalation-adapter, Property 16: Retry classification
 // **Validates: Requirements 12.4, 12.6, 12.7**
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

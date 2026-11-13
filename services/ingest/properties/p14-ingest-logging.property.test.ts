@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 14: Ingest logs one safe line
+// Feature: escalation-adapter, Property 14: Ingest logs one safe line
 // **Validates: Requirements 14.1, 14.2, 14.3, 14.6, 14.8, 20.5**
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
 import fc from "fast-check";
@@ -49,7 +49,7 @@ const invalidBodyArb: fc.Arbitrary<string> = fc
     return JSON.stringify([BODY_MARK, e]);
   });
 
-describe("Feature: escalation-engine, Property 14: Ingest logs one safe line", () => {
+describe("Feature: escalation-adapter, Property 14: Ingest logs one safe line", () => {
   it("accepted event: one log line after accept resolves, exact keys, no summary or details", async () => {
     await fc.assert(
       fc.asyncProperty(markedEventArb, async (input) => {

@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 2: Other states are skipped and never sent
+// Feature: escalation-adapter, Property 2: Other states are skipped and never sent
 // **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 5.1, 5.2, 5.3**
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,7 +49,7 @@ const previousArb: fc.Arbitrary<unknown> = fc.oneof(
 const expectedMarker = (value: unknown): string | null =>
   typeof value === "string" ? value.slice(0, 256) : null;
 
-describe("Feature: escalation-engine, Property 2: Other states are skipped and never sent", () => {
+describe("Feature: escalation-adapter, Property 2: Other states are skipped and never sent", () => {
   let capture: ConsoleCapture;
 
   beforeEach(() => {

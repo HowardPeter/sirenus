@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 15: 400 responses never echo the request
+// Feature: escalation-adapter, Property 15: 400 responses never echo the request
 // **Validates: Requirements 13.9**
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
 import fc from "fast-check";
@@ -48,7 +48,7 @@ const positionsArb = fc.record({
 
 let counter = 0;
 
-describe("Feature: escalation-engine, Property 15: 400 responses never echo the request", () => {
+describe("Feature: escalation-adapter, Property 15: 400 responses never echo the request", () => {
   it("serialized 400 never contains a sentinel; params keys are all allow-listed", async () => {
     await fc.assert(
       fc.asyncProperty(positionsArb, async (p) => {

@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 1: State maps to action and level
+// Feature: escalation-adapter, Property 1: State maps to action and level
 // **Validates: Requirements 1.1, 1.2, 2.1, 2.2, 4.1, 4.2, 4.3**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { toIncidentEvent } from "../mapper";
 
 const RUNS = { numRuns: 200 };
 
-describe("Feature: escalation-engine, Property 1: State maps to action and level", () => {
+describe("Feature: escalation-adapter, Property 1: State maps to action and level", () => {
   it("ALARM maps to open with level 2, whatever the previous state", () => {
     fc.assert(
       fc.property(alarmEventArb({ state: fc.constant("ALARM"), }), stateValueArb, (event, previous) => {

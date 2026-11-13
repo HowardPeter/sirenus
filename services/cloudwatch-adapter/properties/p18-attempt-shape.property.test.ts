@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 18: Every attempt is a fresh signed manual-redirect POST
+// Feature: escalation-adapter, Property 18: Every attempt is a fresh signed manual-redirect POST
 // **Validates: Requirements 11.1, 11.2, 11.6, 11.7, 11.10**
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

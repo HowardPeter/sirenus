@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 21: Adapter output round trips through the stub
+// Feature: escalation-adapter, Property 21: Adapter output round trips through the stub
 // **Validates: Requirements 13.4, 19.6**
 // Importing ingest from an adapter test is allowed only in this file.
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
@@ -31,7 +31,7 @@ async function call(body: string, isBase64Encoded: boolean) {
   return { statusCode: res.statusCode, parsed: JSON.parse(res.body) as unknown };
 }
 
-describe("Feature: escalation-engine, Property 21: Adapter output round trips through the stub", () => {
+describe("Feature: escalation-adapter, Property 21: Adapter output round trips through the stub", () => {
   it("serialized mapper output is answered 202 with the same eventId, plain and base64", async () => {
     let mapped = 0;
     await fc.assert(

@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 11: Malformed identity never produces an event
+// Feature: escalation-adapter, Property 11: Malformed identity never produces an event
 // **Validates: Requirements 1.5, 2.4, 6.6, 12.9**
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";

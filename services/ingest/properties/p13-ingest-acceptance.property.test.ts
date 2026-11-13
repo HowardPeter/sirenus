@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 13: Ingest accepts exactly the valid events
+// Feature: escalation-adapter, Property 13: Ingest accepts exactly the valid events
 // **Validates: Requirements 13.1, 13.3, 13.8, 13.10**
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import fc from "fast-check";
@@ -65,7 +65,7 @@ function checkJsonHeader(res: APIGatewayProxyStructuredResultV2): void {
   expect(res.headers).toMatchObject({ "content-type": "application/json" });
 }
 
-describe("Feature: escalation-engine, Property 13: Ingest accepts exactly the valid events", () => {
+describe("Feature: escalation-adapter, Property 13: Ingest accepts exactly the valid events", () => {
   it("202 with eventId iff the validator accepts; 400 otherwise; accept untouched on 400", async () => {
     await fc.assert(
       fc.asyncProperty(inputArb, async (input) => {

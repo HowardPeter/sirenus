@@ -5,7 +5,7 @@ locals {
   ingest_route_key = "POST /v0/incident-events"
   ingest_path      = "v0/incident-events" # No leading slash: the $default stage invoke_url ends with "/".
 
-  # M2 Detection Lambdas (services/). Timeouts and memory from docs/briefs/m2-escalation-engine-infra.md.
+  # M2 Detection Lambdas (services/). Timeouts and memory from docs/briefs/m2-escalation-adapter-infra.md.
   functions = {
     # Worst case: 2 attempts x 5 s + 1 s delay = 11 s, plus ~4 s for first credential resolution,
     # DNS/TLS and logging. Do not go below 12 s.

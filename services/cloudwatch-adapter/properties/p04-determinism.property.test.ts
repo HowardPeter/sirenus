@@ -1,11 +1,11 @@
-// Feature: escalation-engine, Property 4: Mapping is deterministic
+// Feature: escalation-adapter, Property 4: Mapping is deterministic
 // **Validates: Requirements 1.4, 6.5, 7.1, 7.7, 12.8**
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { anyStateAlarmEventArb } from "../../test-support/generators";
 import { toIncidentEvent } from "../mapper";
 
-describe("Feature: escalation-engine, Property 4: Mapping is deterministic", () => {
+describe("Feature: escalation-adapter, Property 4: Mapping is deterministic", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
