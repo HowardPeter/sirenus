@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 17: Attempts are bounded and end in one terminal line
+// Feature: escalation-adapter, Property 17: Attempts are bounded and end in one terminal line
 // **Validates: Requirements 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.10**
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

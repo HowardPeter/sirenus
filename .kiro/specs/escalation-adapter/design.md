@@ -31,7 +31,7 @@ flowchart LR
     AD -.->|throw after 2 retryable failures| ASYNC[Lambda async retry, on-failure queue]
 ```
 
-The adapter and ingest are separate Lambdas with separate roles and log groups. They talk only over HTTPS with SigV4. The adapter holds no state; idempotency is M3's job, using the stable `eventId` and `dedupKey`. Infra needs are in [docs/briefs/m2-escalation-engine-infra.md](../../../docs/briefs/m2-escalation-engine-infra.md).
+The adapter and ingest are separate Lambdas with separate roles and log groups. They talk only over HTTPS with SigV4. The adapter holds no state; idempotency is M3's job, using the stable `eventId` and `dedupKey`. Infra needs are in [docs/briefs/m2-escalation-adapter-infra.md](../../../docs/briefs/m2-escalation-adapter-infra.md).
 
 ## Components and Interfaces
 
@@ -55,7 +55,7 @@ Field mapping:
 - `details` holds only alarm name, region and reason, each only when a non-empty string; with none, it is an empty object (6.4, 6.5). Nothing else is copied, so no configuration, reason data or other ARNs leak into the UI.
 - Absent or non-string state is a skip with `alarm_state_ignored`, not an error (3.2); a missing `detail` object is malformed (4.2).
 
-A second pure helper reports whether `occurredAt` came from the state timestamp or from the event time. Reason: the timestamp-fallback warning needs one extra fact, and widening the mapper return type would depart from the brief in `docs/briefs/m2-escalation-engine.md`. Both share one internal function so they cannot drift.
+A second pure helper reports whether `occurredAt` came from the state timestamp or from the event time. Reason: the timestamp-fallback warning needs one extra fact, and widening the mapper return type would depart from the brief in `docs/briefs/m2-escalation-adapter.md`. Both share one internal function so they cannot drift.
 
 ### Timestamp
 

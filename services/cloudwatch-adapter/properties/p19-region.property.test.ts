@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 19: Signing Region resolution
+// Feature: escalation-adapter, Property 19: Signing Region resolution
 // **Validates: Requirements 11.3, 11.7**
 import fc from "fast-check";
 import { describe, it, expect } from "vitest";

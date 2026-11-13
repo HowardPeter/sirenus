@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 10: Mapped events always validate
+// Feature: escalation-adapter, Property 10: Mapped events always validate
 // **Validates: Requirements 1.3, 2.1, 9.6, 10.1**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -18,7 +18,7 @@ const SCHEMA_KEYS = new Set([
   "details",
 ]);
 
-describe("Feature: escalation-engine, Property 10: Mapped events always validate", () => {
+describe("Feature: escalation-adapter, Property 10: Mapped events always validate", () => {
   it("every non-skip output passes the validator with no extra keys", () => {
     fc.assert(
       fc.property(mappableAlarmEventArb, (event) => {

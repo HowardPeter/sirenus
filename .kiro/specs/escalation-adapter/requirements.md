@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm state change to an Incident_Event and posts it, SigV4-signed, to the Ingest_Stub, which validates it, answers 202 or 400, logs one line and stores nothing (M3 later replaces only its accept step). The event shape comes only from `contracts/incident-event/v0/schema.json`; where the contract README and `docs/briefs/m2-escalation-engine.md` disagree, the contract wins. Out of scope: Terraform and infra requests (see `docs/briefs/`), state machine, storage, roster, ack API, voice, beacon, dedup and ordering guards (M3), level 1 Whisper, burn-rate numbers in `details`, and alert sources other than CloudWatch.
+Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm state change to an Incident_Event and posts it, SigV4-signed, to the Ingest_Stub, which validates it, answers 202 or 400, logs one line and stores nothing (M3 later replaces only its accept step). The event shape comes only from `contracts/incident-event/v0/schema.json`; where the contract README and `docs/briefs/m2-escalation-adapter.md` disagree, the contract wins. Out of scope: Terraform and infra requests (see `docs/briefs/`), state machine, storage, roster, ack API, voice, beacon, dedup and ordering guards (M3), level 1 Whisper, burn-rate numbers in `details`, and alert sources other than CloudWatch.
 
 ## Glossary
 

@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 12: Mapping does not depend on which alarm it is
+// Feature: escalation-adapter, Property 12: Mapping does not depend on which alarm it is
 // **Validates: Requirements 16.4**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";

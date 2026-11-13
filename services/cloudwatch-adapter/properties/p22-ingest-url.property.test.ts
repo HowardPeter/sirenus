@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 22: INGEST_URL must be set
+// Feature: escalation-adapter, Property 22: INGEST_URL must be set
 // **Validates: Requirements 21.3**
 import fc from "fast-check";
 import { describe, it, expect } from "vitest";

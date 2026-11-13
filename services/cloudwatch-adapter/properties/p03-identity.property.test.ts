@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 3: Identity fields are copied exactly
+// Feature: escalation-adapter, Property 3: Identity fields are copied exactly
 // **Validates: Requirements 2.3, 6.1, 6.2, 6.3, 6.4**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";

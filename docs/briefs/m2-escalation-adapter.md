@@ -1,6 +1,6 @@
-# Brief: M2 Detection, code side (`escalation-engine`)
+# Brief: M2 Detection, code side (`escalation-adapter`)
 
-> From Claude Code to Kiro. This is the input for the `escalation-engine` spec (M2 part). It is a brief, not a spec. Kiro writes the spec; the owner approves it.
+> From Claude Code to Kiro. This is the input for the `escalation-adapter` spec (M2 part). It is a brief, not a spec. Kiro writes the spec; the owner approves it.
 
 ## Goal
 
@@ -10,7 +10,7 @@ Golden path: step 2 (the alarm goes to ALARM → exactly 1 page) and step 7 (the
 
 ## Module
 
-- **Module:** M2 Detection (code side). **Spec:** `escalation-engine` (M3 adds to it later).
+- **Module:** M2 Detection (code side). **Spec:** `escalation-adapter`. M3 gets its own spec, `escalation-engine`.
 - **Kiro builds** two Lambda handlers in `services/`, one folder each, tests next to them:
 
 | Folder | Handler string | Bundle |

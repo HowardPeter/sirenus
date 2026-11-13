@@ -1,10 +1,10 @@
-# Brief: M2 Detection infra requests (from the escalation-engine design)
+# Brief: M2 Detection infra requests (from the escalation-adapter design)
 
-From: Kiro (spec `escalation-engine`). To: Claude Code. Owner: Phuoc.
+From: Kiro (spec `escalation-adapter`). To: Claude Code. Owner: Phuoc.
 
 ## Goal
 
-Deploy the two M2 Lambdas and wire them so a CloudWatch alarm state change reaches the ingest stub over an IAM-protected route. Kiro writes no Terraform. Behaviour is in `.kiro/specs/escalation-engine/requirements.md`; decisions are in `.kiro/specs/escalation-engine/design.md`.
+Deploy the two M2 Lambdas and wire them so a CloudWatch alarm state change reaches the ingest stub over an IAM-protected route. Kiro writes no Terraform. Behaviour is in `.kiro/specs/escalation-adapter/requirements.md`; decisions are in `.kiro/specs/escalation-adapter/design.md`.
 
 ## Module
 

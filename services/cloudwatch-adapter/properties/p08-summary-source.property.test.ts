@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 8: Summary source choice
+// Feature: escalation-adapter, Property 8: Summary source choice
 // **Validates: Requirements 8.2, 8.3, 8.4, 8.5**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ function withFields(base: Cw, description: unknown, alarmName: unknown, state: "
   return { ...base, detail: { ...detail, alarmName, configuration, state: stateObj } };
 }
 
-describe("Feature: escalation-engine, Property 8: Summary source choice", () => {
+describe("Feature: escalation-adapter, Property 8: Summary source choice", () => {
   it("summary is the cleaned description when non-empty, else the cleaned alarm name, for open and resolve", () => {
     fc.assert(
       fc.property(mappableAlarmEventArb, textOrJunkArb, textOrJunkArb, mappedStateArb, (base, desc, name, state) => {

@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 7: Summary invariants
+// Feature: escalation-adapter, Property 7: Summary invariants
 // **Validates: Requirements 8.1, 8.6, 8.7**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ const anyTextArb: fc.Arbitrary<string> = fc.oneof(
   fc.string({ unit: "binary", maxLength: 300 }),
 );
 
-describe("Feature: escalation-engine, Property 7: Summary invariants", () => {
+describe("Feature: escalation-adapter, Property 7: Summary invariants", () => {
   it("cleanSummaryText returns '' or a clean single-line string of 1 to 140 code points", () => {
     fc.assert(
       fc.property(anyTextArb, (raw) => {

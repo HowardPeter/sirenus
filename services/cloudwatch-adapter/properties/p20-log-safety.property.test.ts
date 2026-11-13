@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 20: Log lines are single-line JSON without secrets
+// Feature: escalation-adapter, Property 20: Log lines are single-line JSON without secrets
 // **Validates: Requirements 11.8, 20.1, 20.2, 20.7, 20.8**
 // Importing ingest from an adapter test is allowed only in this file.
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
@@ -140,7 +140,7 @@ const junkInputArb: fc.Arbitrary<unknown> = fc.oneof(
   anyStateAlarmEventArb.map((e) => ({ ...e, detail: "x" })),
 );
 
-describe("Feature: escalation-engine, Property 20: Log lines are single-line JSON without secrets", () => {
+describe("Feature: escalation-adapter, Property 20: Log lines are single-line JSON without secrets", () => {
   it("adapter runs: every line is single-line JSON, msg first, no severity key, no secrets", async () => {
     let lineCount = 0;
     await fc.assert(

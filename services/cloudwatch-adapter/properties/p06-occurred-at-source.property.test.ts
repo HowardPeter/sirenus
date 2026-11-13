@@ -1,4 +1,4 @@
-// Feature: escalation-engine, Property 6: occurredAt comes from the state timestamp, else from time
+// Feature: escalation-adapter, Property 6: occurredAt comes from the state timestamp, else from time
 // **Validates: Requirements 7.1, 7.5, 7.6**
 import fc from "fast-check";
 import { describe, it, expect } from "vitest";
