@@ -21,3 +21,12 @@ resource "aws_cloudwatch_log_group" "api_access" {
 
   tags = { Name = "${local.name_prefix}-core-access" }
 }
+
+resource "aws_cloudwatch_log_group" "sfn" {
+  #checkov:skip=CKV_AWS_158:ERROR level without execution data; no secrets or contact data. AWS-managed encryption is enough.
+  #checkov:skip=CKV_AWS_338:Short retention keeps cost down.
+  name              = "/aws/vendedlogs/states/${local.state_machine_name}"
+  retention_in_days = var.log_retention_days
+
+  tags = { Name = local.state_machine_name }
+}
