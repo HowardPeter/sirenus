@@ -5,7 +5,7 @@
 M2 Detection (code side) is two Lambda handlers and one build under `services/`:
 
 - `cloudwatch-adapter` turns one CloudWatch alarm state change into at most one incident event, validates it, signs it with SigV4 and POSTs it to `INGEST_URL`.
-- `ingest` is a stub behind `POST /v0/incident-events`. It validates the body against the same schema, calls an `accept` seam that does nothing in M2, and logs one line per accepted event. M3 replaces only the body of `accept`.
+- `ingest` is a stub behind `POST /v0/incident-events`. It validates the body against the same schema, calls an `accept` seam, and logs one line per accepted event. The behaviour and configuration of `accept` belong to spec `escalation-engine`.
 - The build writes one self-contained bundle per handler into `services/dist/`.
 
 Decisions that hold everywhere, with reasons:
@@ -37,9 +37,9 @@ The adapter and ingest are separate Lambdas with separate roles and log groups. 
 
 ### Folder decisions
 
-- One folder per handler under `services/` (`cloudwatch-adapter`, `ingest`), each with a single `index.ts` entry that exports `handler`; tests sit next to the code. Cross-handler code lives in `services/shared/` (validator, log helper) and holds no handler.
+- One folder per handler under `services/` (`cloudwatch-adapter`, `ingest`), each with a single `index.ts` entry that exports `handler`; tests live in `services/tests/<handler>/`. Cross-handler code lives in `services/shared/` (validator, log helper) and holds no handler.
 - Cross-cutting tests (static guard, build, optional copy-and-delete) sit at the `services/` root because they span folders.
-- Test helpers (console capture, contract example reader, contact-data check, generators, global setup) live in `services/test-support/`.
+- Test helpers (console capture, contract example reader, contact-data check, generators, global setup) live in `services/tests/support/`.
 - Contract files are imported by relative path. The schema JSON is a normal import, so the bundler inlines it and the deployed bundle reads nothing from disk.
 
 ### Mapper

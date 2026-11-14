@@ -11,10 +11,10 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - Files: `services/package.json`, `services/tsconfig.json`, `services/vitest.config.ts`, `services/package-lock.json`
     - _Design: Build (strict TypeScript, verbatim module syntax), Testing Strategy_
   - [x] 1.2 Add the no-network and no-credentials test guard
-    - Files: `services/test-support/setup.ts`, `services/test-support/setup.test.ts`
+    - Files: `services/tests/support/setup.ts`, `services/tests/support/setup.test.ts`
     - _Design: Testing Strategy (global setup)_
   - [x] 1.3 Add test helpers
-    - Files: `test-support/console-capture.ts`, `test-support/contract-examples.ts`, `test-support/contact-data.ts`
+    - Files: `tests/support/console-capture.ts`, `tests/support/contract-examples.ts`, `tests/support/contact-data.ts`
     - _Design: Testing Strategy_
     - _Requirements: 10.8_
 
@@ -26,7 +26,7 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - See design: Log catalogue (value rules)
     - _Requirements: 10.5_
   - [x] 2.3 Write unit tests for the validator and log helper
-    - Files: `shared/validator.test.ts`, `shared/log.test.ts`
+    - Files: `tests/shared/validator.test.ts`, `tests/shared/log.test.ts`
     - _Design: Validator and redaction, Log catalogue_
     - _Requirements: 9.4, 10.5_
 
@@ -44,13 +44,13 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - See design: Mapper (check order, field mapping)
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 3.1, 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 6.2, 6.3, 6.4, 6.5, 6.6_
   - [x] 4.4 Add fast-check arbitraries
-    - File: `test-support/generators.ts`
+    - File: `tests/support/generators.ts`
     - _Design: Testing Strategy_
   - [x] 4.5 Write unit tests for timestamp and clean
-    - Files: `timestamp.test.ts`, `clean.test.ts`
+    - Files: `tests/cloudwatch-adapter/timestamp.test.ts`, `tests/cloudwatch-adapter/clean.test.ts`
     - _Requirements: 5.1, 5.2, 6.1, 6.6_
   - [x] 4.6 Write unit tests for the mapper
-    - File: `mapper.test.ts`; includes equality with the contract `cloudwatch-open` and `cloudwatch-resolve` examples
+    - File: `tests/cloudwatch-adapter/mapper.test.ts`; includes equality with the contract `cloudwatch-open` and `cloudwatch-resolve` examples
     - _Requirements: 1.1, 2.1, 3.1, 4.2, 5.2, 5.3, 6.3_
   - [x] 4.7 Write property test for timestamp normalization
     - **Property 5: Timestamp normalization preserves the instant**
@@ -94,10 +94,10 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - See design: Configuration catalogue
     - _Requirements: 10.1, 10.2_
   - [x] 5.4 Write unit tests for signer and config
-    - Files: `signer.test.ts`, `config.test.ts`
+    - Files: `tests/cloudwatch-adapter/signer.test.ts`, `tests/cloudwatch-adapter/config.test.ts`
     - _Requirements: 7.3, 7.5, 10.2_
   - [x] 5.5 Write unit tests for the sender
-    - File: `sender.test.ts` (fake fetch, signer and delay)
+    - File: `tests/cloudwatch-adapter/sender.test.ts` (fake fetch, signer and delay)
     - _Requirements: 7.4, 7.6, 8.1, 8.2, 8.3, 8.4_
   - [x] 5.6 Write property test for retry classification
     - **Property 16: Retry classification**
@@ -120,7 +120,7 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - See design: Configuration catalogue
     - _Requirements: 7.3, 10.1, 10.2_
   - [x] 6.3 Write unit tests for the handler and entry
-    - Files: `handler.test.ts`, `index.test.ts`
+    - Files: `tests/cloudwatch-adapter/handler.test.ts`, `tests/cloudwatch-adapter/index.test.ts`
     - _Requirements: 3.2, 4.2, 5.2, 5.3, 6.3, 7.2, 8.1, 8.3, 8.4, 10.2, 10.6_
   - [x] 6.4 Write property test for ignored states
     - **Property 2: Other states are skipped and never sent**
@@ -146,7 +146,7 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - See design: Configuration catalogue (ingest reads no variable)
     - _Requirements: 10.1_
   - [x] 8.4 Write unit tests for body decoding and the ingest handler
-    - Files: `ingest/body.test.ts`, `ingest/handler.test.ts`; contract example folders read at test time
+    - Files: `tests/ingest/body.test.ts`, `tests/ingest/handler.test.ts`; contract example folders read at test time
     - _Requirements: 9.1, 9.2, 9.3, 9.5, 9.6, 9.7, 9.8_
   - [x] 8.5 Write property test for ingest acceptance
     - **Property 13: Ingest accepts exactly the valid events**
@@ -160,10 +160,10 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
 
 - [x] 9. Fixtures, contract tests and round trip
   - [x] 9.1 Create fixtures
-    - Files under `cloudwatch-adapter/fixtures/`; see design: Testing Strategy
+    - Files under `tests/cloudwatch-adapter/fixtures/`; see design: Testing Strategy
     - _Requirements: 10.4_
   - [x] 9.2 Write the contract test
-    - File: `cloudwatch-adapter/contract.test.ts`; see design: Testing Strategy
+    - File: `tests/cloudwatch-adapter/contract.test.ts`; see design: Testing Strategy
     - _Requirements: 1.1, 2.1, 3.1, 9.1, 10.8_
   - [x] 9.3 Write property test for the adapter-to-stub round trip
     - **Property 21: Adapter output round trips through the stub**
@@ -174,11 +174,11 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
 
 - [x] 10. Guard tests
   - [x] 10.1 Implement the static guard
-    - Files: `services/guard-scan.ts`, `services/guard.test.ts`
+    - Files: `services/guard-scan.ts`, `services/tests/guard.test.ts`
     - _Design: Overview (the core never knows the demo), Testing Strategy_
     - _Requirements: 10.4_
   - [x] 10.2 Write the optional copy-and-delete test
-    - File: `services/repo-independence.test.ts`, skipped unless `SIRENUS_COPY_DELETE_TEST=1`
+    - File: `services/tests/repo-independence.test.ts`, skipped unless `SIRENUS_COPY_DELETE_TEST=1`
     - _Design: Testing Strategy_
     - _Requirements: 10.4_
 
@@ -187,7 +187,7 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
     - Files: `services/esbuild.config.mjs`, `services/esbuild.config.d.mts`
     - _Design: Build_
   - [x] 11.2 Write build tests
-    - File: `services/build.test.ts`
+    - File: `services/tests/build.test.ts`
     - _Design: Build, Testing Strategy_
 
 - [x] 12. Final checkpoint - Run the full verification

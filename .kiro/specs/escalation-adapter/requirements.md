@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm state change to an Incident_Event and posts it, SigV4-signed, to the Ingest_Stub, which validates it, answers 202 or 400, logs one line and stores nothing (M3 later replaces only its accept step). The event shape comes only from `contracts/incident-event/v0/schema.json`; where the contract README and `docs/briefs/m2-escalation-adapter.md` disagree, the contract wins. Out of scope: Terraform and infra requests (see `docs/briefs/`), state machine, storage, roster, ack API, voice, beacon, dedup and ordering guards (M3), level 1 Whisper, burn-rate numbers in `details`, and alert sources other than CloudWatch.
+Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm state change to an Incident_Event and posts it, SigV4-signed, to the Ingest_Stub, which validates it, hands it to an `accept` step, answers 202, 400 or 500 and logs one line. The `accept` step is a seam whose behaviour belongs to spec `escalation-engine`. The event shape comes only from `contracts/incident-event/v0/schema.json`; where the contract README and `docs/briefs/m2-escalation-adapter.md` disagree, the contract wins. Out of scope: Terraform and infra requests (see `docs/briefs/`), state machine, storage, roster, ack API, voice, beacon, dedup and ordering guards (M3), level 1 Whisper, burn-rate numbers in `details`, and alert sources other than CloudWatch.
 
 ## Glossary
 
@@ -111,13 +111,13 @@ Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm
 5. WHEN an Attempt ends in a Retryable_Failure, THE CloudWatch_Adapter SHALL write no `incident_event_sent` or `incident_event_rejected` line for that Attempt, so that one invocation writes at most one `incident_event_sent` line.
 6. WHEN a second Attempt or a repeated invocation sends the same event, THE CloudWatch_Adapter SHALL send identical `eventId`, `occurredAt` and every other field.
 
-### Requirement 9: Ingest stub
+### Requirement 9: Ingest endpoint
 
 **User Story:** As a core developer, I want the endpoint to reject bad events at the door and log accepted ones, so that the core only sees valid Incident_Events and M2 can be checked by `scripts/golden-path`.
 
 #### Acceptance Criteria
 
-1. WHEN the Ingest_Stub receives a body of at most 256 KB (262,144 bytes) after decoding that is a valid Incident_Event, THE Ingest_Stub SHALL run its accept step and respond 202 with `{"accepted":true,"eventId":"<eventId>"}`.
+1. WHEN the Ingest_Stub receives a body of at most 256 KB (262,144 bytes) after decoding that is a valid Incident_Event, THE Ingest_Stub SHALL run its `accept` step (defined by spec `escalation-engine`) and respond 202 with `{"accepted":true,"eventId":"<eventId>"}`.
 2. WHERE the request marks the body as base64, THE Ingest_Stub SHALL decode it before parsing.
 3. IF the body is missing, empty or not valid JSON, THEN THE Ingest_Stub SHALL respond 400 with `{"accepted":false,"errors":[{"message":"body is not valid JSON"}]}`.
 4. IF the body is valid JSON but fails the contract schema, THEN THE Ingest_Stub SHALL respond 400 with `{"accepted":false,"errors":[...]}` listing at most 50 errors, each with `instancePath`, `keyword`, `message` and `params`.
@@ -133,9 +133,9 @@ Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm
 
 #### Acceptance Criteria
 
-1. THE CloudWatch_Adapter SHALL read INGEST_URL as its only required configuration, THE Ingest_Stub SHALL read no environment variable, and neither SHALL read a phone number, Connect identifier or secret.
+1. THE CloudWatch_Adapter SHALL read INGEST_URL as its only required configuration, THE Ingest_Stub SHALL read only the configuration its `accept` step needs, as defined by spec `escalation-engine`, and neither SHALL read a phone number, Connect identifier or secret.
 2. IF INGEST_URL is missing, empty or only whitespace, THEN THE CloudWatch_Adapter SHALL fail at cold start with an error that names INGEST_URL, send no request and use no default.
-3. THE Ingest_Stub SHALL write no `summary` or `details` to any log, persist nothing and call no AWS service.
+3. THE Ingest_Stub SHALL write no `summary` or `details` to any log.
 4. WHEN an Alarm_State_Change_Event arrives from any alarm name, account or Region, THE CloudWatch_Adapter SHALL apply the same mapping rules, and THE services code SHALL depend on nothing under `demo-harness/` or `infra/demo/`.
 5. THE CloudWatch_Adapter and the Ingest_Stub SHALL write each Log_Line with a non-empty `msg` of at most 500 characters, carry severity by console method, and use the `level` key only for the incident level in `incident_event_received`.
 6. THE CloudWatch_Adapter and the Ingest_Stub SHALL write the `msg` values `incident_event_received`, `incident_event_sent`, `alarm_state_ignored`, `incident_event_rejected`, `incident_event_retry`, `incident_event_failed` and `incident_event_invalid` exactly as written, because `scripts/golden-path` counts them.
