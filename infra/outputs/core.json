@@ -1,4 +1,8 @@
 {
+  "ack_api_function_name": "sirenus-dev-ack-api",
+  "ack_api_log_group_name": "/aws/lambda/sirenus-dev-ack-api",
+  "ack_route": "POST /v0/acks",
+  "ack_url": "https://yg1k11fdj4.execute-api.us-east-1.amazonaws.com/v0/acks",
   "adapter_failure_queue_url": "https://sqs.us-east-1.amazonaws.com/430118860011/sirenus-dev-cloudwatch-adapter-failures",
   "adapter_function_name": "sirenus-dev-cloudwatch-adapter",
   "adapter_log_group_name": "/aws/lambda/sirenus-dev-cloudwatch-adapter",
@@ -8,7 +12,24 @@
   "ingest_log_group_name": "/aws/lambda/sirenus-dev-ingest",
   "ingest_route": "POST /v0/incident-events",
   "ingest_url": "https://yg1k11fdj4.execute-api.us-east-1.amazonaws.com/v0/incident-events",
+  "mark_wait_ended_function_name": "sirenus-dev-mark-wait-ended",
+  "mark_wait_ended_log_group_name": "/aws/lambda/sirenus-dev-mark-wait-ended",
+  "notify_call_function_name": "sirenus-dev-notify-call",
+  "notify_call_log_group_name": "/aws/lambda/sirenus-dev-notify-call",
+  "notify_light_function_name": "sirenus-dev-notify-light",
+  "notify_light_log_group_name": "/aws/lambda/sirenus-dev-notify-light",
   "page_alarm_prefix": "sirenus-page-",
   "page_alarm_rule_name": "sirenus-dev-page-alarm-state-change",
-  "region": "us-east-1"
+  "region": "us-east-1",
+  "roster_phone_params": {
+    "tier1": "/sirenus/dev/roster/tier1/phone",
+    "tier2": "/sirenus/dev/roster/tier2/phone"
+  },
+  "state_machine_arn": "arn:aws:states:us-east-1:430118860011:stateMachine:sirenus-dev-escalation",
+  "state_machine_log_group_name": "/aws/vendedlogs/states/sirenus-dev-escalation",
+  "state_machine_name": "sirenus-dev-escalation",
+  "table_arn": "arn:aws:dynamodb:us-east-1:430118860011:table/sirenus-dev-incidents",
+  "table_name": "sirenus-dev-incidents",
+  "tier1_wait_seconds": 30,
+  "tier2_wait_seconds": 30
 }

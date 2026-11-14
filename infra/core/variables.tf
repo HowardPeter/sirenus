@@ -39,3 +39,25 @@ variable "page_alarm_prefix" {
   type        = string
   default     = "sirenus-page-"
 }
+
+variable "tier1_wait_seconds" {
+  description = "Tier 1 wait for an ack before escalating, in seconds. Passed to ingest, which puts it in the execution input."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.tier1_wait_seconds > 0 && floor(var.tier1_wait_seconds) == var.tier1_wait_seconds
+    error_message = "tier1_wait_seconds must be a positive whole number."
+  }
+}
+
+variable "tier2_wait_seconds" {
+  description = "Tier 2 wait for an ack before the incident is marked unacknowledged, in seconds. Passed to ingest, which puts it in the execution input."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.tier2_wait_seconds > 0 && floor(var.tier2_wait_seconds) == var.tier2_wait_seconds
+    error_message = "tier2_wait_seconds must be a positive whole number."
+  }
+}
