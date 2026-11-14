@@ -1,197 +1,119 @@
-# Implementation Plan: escalation-engine (M2 Detection, code side)
+# Implementation Plan: Escalation Engine
 
 ## Overview
 
-Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and the esbuild build in TypeScript. Order: scaffold and test guard, shared validator and log helper, mapper pieces, signer and sender, adapter handler, ingest stub, fixtures and contract tests, guard tests, build, final checks. Each task points to the design section that defines its behaviour.
+Build `services/engine/` first (table, timeline, roster, light effect, open and resolve), then wire it into the ingest `accept` seam, then add the handlers, the state machine and the bundles. Property tests use the in-memory table model from task 1.2. Section names refer to design.md.
 
 ## Tasks
 
-- [x] 1. Scaffold the services package and test support
-  - [x] 1.1 Create package, TypeScript and Vitest configuration
-    - Files: `services/package.json`, `services/tsconfig.json`, `services/vitest.config.ts`, `services/package-lock.json`
-    - _Design: Build (strict TypeScript, verbatim module syntax), Testing Strategy_
-  - [x] 1.2 Add the no-network and no-credentials test guard
-    - Files: `services/test-support/setup.ts`, `services/test-support/setup.test.ts`
-    - _Design: Testing Strategy (global setup)_
-  - [x] 1.3 Add test helpers
-    - Files: `test-support/console-capture.ts`, `test-support/contract-examples.ts`, `test-support/contact-data.ts`
-    - _Design: Testing Strategy_
-    - _Requirements: 10.8_
+- [x] 1. Engine foundation
+  - [x] 1.1 Create table access and configuration reader in `services/engine/`
+    - Add `@aws-sdk/client-dynamodb` 3.1168.0, `@aws-sdk/lib-dynamodb` 3.1168.0 and `@aws-sdk/client-sfn` 3.1168.0 to `services/package.json` dependencies, exact versions, no ranges
+    - Only `EVT#` items carry `expiresAt` (write time + 30 days), per "Data Models" decisions
+    - Item key helpers and the item set from "Data Models"; `TABLE_NAME`, `STATE_MACHINE_ARN` and Tier_Wait reading from "Configuration"
+    - Wait validation rejects missing or non-positive-integer values
+    - _Requirements: 1.5, 4.6, 4.7_
+  - [x] 1.2 Build the in-memory table model in `services/tests/support/`
+    - Transactions, conditions, conflict injection and fault injection, as in "Correctness Properties"
+    - _Requirements: 7.1, 7.7_
+  - [x] 1.3 Implement the timeline writer in `services/engine/`
+    - Per "Timeline writer": counter, event item and step marker in one transaction, bounded fixed-delay retry, idempotent on marker
+    - Event shape from "Proposed Timeline_Event shape"
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.6, 7.7_
+  - [x] 1.4 Write property test for the timeline writer
+    - **Property 4: Gapless sequence**
+    - **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.7**
+  - [x] 1.5 Implement the roster reader in `services/engine/`
+    - Reads the tier entry, returns no entry when missing, never reads a phone number
+    - _Requirements: 8.1, 8.2, 8.3, 8.4_
+  - [x] 1.6 Implement the light effect function in `services/engine/`
+    - Single no-op body per "Light effect"; failures are logged, never thrown
+    - _Requirements: 1.3, 6.1_
 
-- [x] 2. Shared validator and log helper
-  - [x] 2.1 Implement `shared/validator.ts`
-    - See design: Validator and redaction
-    - _Requirements: 7.1, 9.4_
-  - [x] 2.2 Implement `shared/log.ts`
-    - See design: Log catalogue (value rules)
-    - _Requirements: 10.5_
-  - [x] 2.3 Write unit tests for the validator and log helper
-    - Files: `shared/validator.test.ts`, `shared/log.test.ts`
-    - _Design: Validator and redaction, Log catalogue_
-    - _Requirements: 9.4, 10.5_
+- [x] 2. Open and resolve paths
+  - [x] 2.1 Implement the open path in `services/engine/`
+    - Per "Open path": level 1 early return, wait validation, one create transaction, cancellation branches, idempotent StartExecution, started mark
+    - New `msg` values from "Log msg catalogue"
+    - _Requirements: 1.1, 1.2, 1.4, 1.6, 2.1, 2.2, 2.3, 2.6, 2.8, 2.9, 3.1, 3.2, 3.3, 3.5, 4.7_
+  - [x] 2.2 Write property test for one incident per key
+    - **Property 1: One incident per key**
+    - **Validates: Requirements 1.1, 2.1, 2.2, 2.3, 2.8**
+  - [x] 2.3 Write property test for retry after partial failure
+    - **Property 3: Retry after partial failure**
+    - **Validates: Requirements 2.9, 3.2, 3.3, 3.4, 3.5**
+  - [x] 2.4 Implement the resolve path with the close transaction in `services/engine/`
+    - Per "Resolve path": last-resolve maximum, ordering guard, one close transaction, light effect, StopExecution
+    - _Requirements: 2.4, 2.5, 2.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
+  - [x] 2.5 Write property test for ordering guards
+    - **Property 2: Ordering guards**
+    - **Validates: Requirements 2.4, 2.5, 2.6, 2.7, 6.6**
+  - [x] 2.7 Write example tests for open and resolve
+    - Level 1 open, the three valid CloudWatch-style examples through the engine, resolve from tier 1 wait, tier 2 wait, acked and unacknowledged states, stored incident fields
+    - _Requirements: 1.3, 1.4, 1.6, 6.1, 6.2, 6.3, 7.5_
 
-- [x] 3. Checkpoint - Ensure all tests pass
+- [x] 3. Ingest seam
+  - [x] 3.1 Replace the `accept` body in `services/ingest/accept.ts` with a call into `engine/`
+    - Route, auth, validation, status codes and `incident_event_received` stay as they are
+    - _Requirements: 3.1, 3.2, 3.4, 9.1_
+  - [x] 3.2 Write property test for configuration validation
+    - **Property 8: Input validation** (Tier_Wait part)
+    - **Validates: Requirements 4.6, 4.7**
+  - [x] 3.3 Amend the `escalation-adapter` spec, requirements 9, 10.1 and 10.3
+    - Small edits for the engine call and the new configuration variables; keep the seven 10.6 `msg` strings unchanged
+    - _Requirements: 9.3_
+
+- [x] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 4. Mapper pieces
-  - [x] 4.1 Implement `readers.ts` and `timestamp.ts`
-    - See design: Mapper, Timestamp
-    - _Requirements: 5.1, 5.2, 5.3_
-  - [x] 4.2 Implement `clean.ts`
-    - See design: Summary cleaning
-    - _Requirements: 6.1, 6.6_
-  - [x] 4.3 Implement `mapper.ts`
-    - See design: Mapper (check order, field mapping)
-    - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 3.1, 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 6.2, 6.3, 6.4, 6.5, 6.6_
-  - [x] 4.4 Add fast-check arbitraries
-    - File: `test-support/generators.ts`
-    - _Design: Testing Strategy_
-  - [x] 4.5 Write unit tests for timestamp and clean
-    - Files: `timestamp.test.ts`, `clean.test.ts`
-    - _Requirements: 5.1, 5.2, 6.1, 6.6_
-  - [x] 4.6 Write unit tests for the mapper
-    - File: `mapper.test.ts`; includes equality with the contract `cloudwatch-open` and `cloudwatch-resolve` examples
-    - _Requirements: 1.1, 2.1, 3.1, 4.2, 5.2, 5.3, 6.3_
-  - [x] 4.7 Write property test for timestamp normalization
-    - **Property 5: Timestamp normalization preserves the instant**
-    - **Validates: Requirements 5.1**
-  - [x] 4.8 Write property test for summary invariants
-    - **Property 7: Summary invariants**
-    - **Validates: Requirements 6.1**
-  - [x] 4.9 Write property test for state to action and level
-    - **Property 1: State maps to action and level**
-    - **Validates: Requirements 1.1, 2.1, 4.1**
-  - [x] 4.10 Write property test for identity fields
-    - **Property 3: Identity fields are copied exactly**
-    - **Validates: Requirements 2.2, 4.1**
-  - [x] 4.11 Write property test for determinism
-    - **Property 4: Mapping is deterministic**
-    - **Validates: Requirements 1.3, 8.6**
-  - [x] 4.12 Write property test for occurredAt source
-    - **Property 6: occurredAt comes from the state timestamp, else from time**
-    - **Validates: Requirements 5.1, 5.2, 5.3**
-  - [x] 4.13 Write property test for summary source choice
-    - **Property 8: Summary source choice**
-    - **Validates: Requirements 6.2, 6.3**
-  - [x] 4.14 Write property test for details
-    - **Property 9: Details hold only the three keys**
-    - **Validates: Requirements 6.4, 6.5, 6.6**
-  - [x] 4.15 Write property test for schema validity of mapped events
-    - **Property 10: Mapped events always validate**
-    - **Validates: Requirements 1.2, 2.1, 6.4**
-  - [x] 4.16 Write property test for alarm independence
-    - **Property 12: Mapping does not depend on which alarm it is**
-    - **Validates: Requirements 10.4**
+- [x] 5. Ack API and workflow handlers
+  - [x] 5.1 Implement the Ack API handler in `services/ack-api/`
+    - Per "Ack API": one transaction, then SendTaskSuccess, status table, no token in responses
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9_
+  - [x] 5.2 Write property test for ack idempotence
+    - **Property 7: Ack idempotence**
+    - **Validates: Requirements 5.4, 5.7**
+  - [x] 5.3 Write property test for input validation and Ack API status table tests
+    - **Property 8: Input validation** (ack request part)
+    - Example tests for each row of the status table, including late tier 1 ack
+    - **Validates: Requirements 5.1, 5.3, 5.4, 5.5, 5.8**
+  - [x] 5.4 Implement the stub light step in `services/notify-light/`
+    - Writes `light_set`, then calls the light effect function
+    - _Requirements: 1.3, 4.2_
+  - [x] 5.5 Implement the stub call step in `services/notify-call/`
+    - Per "Workflow": `call_requested`, token store on every attempt, SendTaskFailure with a named error for a missing entry or closed incident
+    - _Requirements: 1.3, 4.1, 4.3, 8.1, 8.2, 8.3, 8.4_
+  - [x] 5.6 Implement the wait-end guard in `services/mark-wait-ended/`
+    - One handler for both tiers, results `acked`, `closed` or `escalate`
+    - _Requirements: 4.2, 4.4, 4.5, 4.8, 5.6, 6.2_
+  - [x] 5.7 Write property test for single outcome
+    - **Property 5: Single outcome**
+    - **Validates: Requirements 5.5, 5.6, 5.7, 6.1, 6.2, 6.3, 6.5, 7.5**
+  - [x] 5.8 Write property test for branch timelines
+    - **Property 6: Branch timelines**
+    - **Validates: Requirements 1.3, 4.2, 4.4, 4.5, 4.8, 8.4**
 
-- [x] 5. Signer, sender and config
-  - [x] 5.1 Implement `signer.ts`
-    - See design: Sender and signer (Region resolved at sign time)
-    - _Requirements: 7.3, 7.5_
-  - [x] 5.2 Implement `sender.ts`
-    - See design: Sender and signer
-    - _Requirements: 7.3, 7.4, 7.5, 7.6, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
-  - [x] 5.3 Implement `config.ts`
-    - See design: Configuration catalogue
-    - _Requirements: 10.1, 10.2_
-  - [x] 5.4 Write unit tests for signer and config
-    - Files: `signer.test.ts`, `config.test.ts`
-    - _Requirements: 7.3, 7.5, 10.2_
-  - [x] 5.5 Write unit tests for the sender
-    - File: `sender.test.ts` (fake fetch, signer and delay)
-    - _Requirements: 7.4, 7.6, 8.1, 8.2, 8.3, 8.4_
-  - [x] 5.6 Write property test for retry classification
-    - **Property 16: Retry classification**
-    - **Validates: Requirements 7.6, 8.2, 8.3, 8.4**
-  - [x] 5.7 Write property test for per-attempt request shape
-    - **Property 18: Every attempt is a fresh signed manual-redirect POST**
-    - **Validates: Requirements 7.3, 7.5, 7.6**
-  - [x] 5.8 Write property test for signing Region resolution
-    - **Property 19: Signing Region resolution**
-    - **Validates: Requirements 7.3, 7.5**
-  - [x] 5.9 Write property test for INGEST_URL
-    - **Property 22: INGEST_URL must be set**
-    - **Validates: Requirements 10.2**
+- [x] 6. State machine and bundles
+  - [x] 6.1 Write the ASL in `services/state-machine/` with the placeholders from "ASL placeholders"
+    - Two tiers, each a Parallel of light and call, Catch edges into the guard
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.8_
+  - [x] 6.2 Add esbuild bundles to `services/esbuild.config.mjs`, output in `services/dist/`
+    - One bundle each for ack-api, notify-light, notify-call and mark-wait-ended; ingest bundles `engine/`
+    - _Requirements: 9.1_
+  - [x] 6.3 Write TestState tests behind `npm run test:sfn`
+    - Add the `test:sfn` script to `services/package.json` (`npm run test:sfn`), excluded from `npm test`
+    - Ack at tier 1, ack at tier 2, no ack, with a short wait from input, and the named-error path
+    - _Requirements: 4.1, 4.3, 4.4, 8.4, 9.1_
 
-- [x] 6. Adapter handler wiring
-  - [x] 6.1 Implement `cloudwatch-adapter/handler.ts`
-    - See design: Adapter handler flow, Log catalogue
-    - _Requirements: 1.4, 3.2, 4.2, 5.2, 5.3, 6.3, 7.1, 7.2, 8.1, 8.3, 8.4, 10.5, 10.6, 10.7, 10.8_
-  - [x] 6.2 Implement `cloudwatch-adapter/index.ts`
-    - See design: Configuration catalogue
-    - _Requirements: 7.3, 10.1, 10.2_
-  - [x] 6.3 Write unit tests for the handler and entry
-    - Files: `handler.test.ts`, `index.test.ts`
-    - _Requirements: 3.2, 4.2, 5.2, 5.3, 6.3, 7.2, 8.1, 8.3, 8.4, 10.2, 10.6_
-  - [x] 6.4 Write property test for ignored states
-    - **Property 2: Other states are skipped and never sent**
-    - **Validates: Requirements 3.1, 3.2**
-  - [x] 6.5 Write property test for malformed input
-    - **Property 11: Malformed identity never produces an event**
-    - **Validates: Requirements 1.4, 2.3, 4.2**
-  - [x] 6.6 Write property test for attempts and terminal lines
-    - **Property 17: Attempts are bounded and end in one terminal line**
-    - **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5, 8.6**
+- [x] 7. Scans
+  - [x] 7.1 Write the core-independence scan
+    - No import from `demo-harness/` or `infra/demo/` and no demo alarm name in `engine/` or handlers
+    - _Requirements: 9.2, 9.5_
+  - [x] 7.2 Write property test and scan for no phone data
+    - **Property 9: No phone data**
+    - **Validates: Requirements 8.2, 9.4**
 
-- [x] 7. Checkpoint - Ensure all tests pass
-  - Ensure all tests pass, ask the user if questions arise.
-
-- [x] 8. Ingest stub
-  - [x] 8.1 Implement `ingest/body.ts`
-    - See design: Ingest handler flow
-    - _Requirements: 9.2, 9.3, 9.5_
-  - [x] 8.2 Implement `ingest/accept.ts` and `ingest/handler.ts`
-    - See design: Ingest handler flow, Log catalogue
-    - _Requirements: 9.1, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 10.3_
-  - [x] 8.3 Implement `ingest/index.ts`
-    - See design: Configuration catalogue (ingest reads no variable)
-    - _Requirements: 10.1_
-  - [x] 8.4 Write unit tests for body decoding and the ingest handler
-    - Files: `ingest/body.test.ts`, `ingest/handler.test.ts`; contract example folders read at test time
-    - _Requirements: 9.1, 9.2, 9.3, 9.5, 9.6, 9.7, 9.8_
-  - [x] 8.5 Write property test for ingest acceptance
-    - **Property 13: Ingest accepts exactly the valid events**
-    - **Validates: Requirements 9.1, 9.3, 9.4, 9.9**
-  - [x] 8.6 Write property test for ingest logging
-    - **Property 14: Ingest logs one safe line**
-    - **Validates: Requirements 9.6, 9.8, 10.3**
-  - [x] 8.7 Write property test for no echo in 400 responses
-    - **Property 15: 400 responses never echo the request**
-    - **Validates: Requirements 9.6**
-
-- [x] 9. Fixtures, contract tests and round trip
-  - [x] 9.1 Create fixtures
-    - Files under `cloudwatch-adapter/fixtures/`; see design: Testing Strategy
-    - _Requirements: 10.4_
-  - [x] 9.2 Write the contract test
-    - File: `cloudwatch-adapter/contract.test.ts`; see design: Testing Strategy
-    - _Requirements: 1.1, 2.1, 3.1, 9.1, 10.8_
-  - [x] 9.3 Write property test for the adapter-to-stub round trip
-    - **Property 21: Adapter output round trips through the stub**
-    - **Validates: Requirements 9.1, 9.2**
-  - [x] 9.4 Write property test for log line safety
-    - **Property 20: Log lines are single-line JSON without secrets**
-    - **Validates: Requirements 10.5, 10.7, 10.8**
-
-- [x] 10. Guard tests
-  - [x] 10.1 Implement the static guard
-    - Files: `services/guard-scan.ts`, `services/guard.test.ts`
-    - _Design: Overview (the core never knows the demo), Testing Strategy_
-    - _Requirements: 10.4_
-  - [x] 10.2 Write the optional copy-and-delete test
-    - File: `services/repo-independence.test.ts`, skipped unless `SIRENUS_COPY_DELETE_TEST=1`
-    - _Design: Testing Strategy_
-    - _Requirements: 10.4_
-
-- [x] 11. Build
-  - [x] 11.1 Implement the esbuild script
-    - Files: `services/esbuild.config.mjs`, `services/esbuild.config.d.mts`
-    - _Design: Build_
-  - [x] 11.2 Write build tests
-    - File: `services/build.test.ts`
-    - _Design: Build, Testing Strategy_
-
-- [x] 12. Final checkpoint - Run the full verification
-  - Run `npx vitest run`, `npx tsc --noEmit` and `npm run build` from `services/`; all must exit 0 and produce `dist/cloudwatch-adapter.mjs` and `dist/ingest.mjs`. Ask the user if questions arise.
+- [x] 8. Final checkpoint - Ensure build, tests and type check pass
+  - Run `npm run build`, `npx vitest run` and `npx tsc --noEmit` in `services/`; ask the user if questions arise.
 
 ## Task Dependency Graph
 
@@ -199,12 +121,14 @@ Builds `services/cloudwatch-adapter`, `services/ingest`, `services/shared` and t
 {
   "waves": [
     { "id": 0, "tasks": ["1.1"] },
-    { "id": 1, "tasks": ["1.2", "1.3", "2.1", "2.2", "4.1", "4.2", "5.1", "5.3", "8.1", "11.1"] },
-    { "id": 2, "tasks": ["2.3", "4.3", "4.4", "4.5", "5.2", "5.4", "8.2", "9.1"] },
-    { "id": 3, "tasks": ["4.6", "4.7", "4.8", "4.9", "4.10", "4.11", "4.12", "4.13", "4.14", "4.15", "4.16", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "8.3", "8.4", "8.5", "8.6", "8.7", "9.3"] },
-    { "id": 4, "tasks": ["6.2", "6.4", "6.5", "6.6", "9.2", "9.4"] },
-    { "id": 5, "tasks": ["6.3", "11.2"] },
-    { "id": 6, "tasks": ["10.1", "10.2"] }
+    { "id": 1, "tasks": ["1.2", "1.5", "1.6"] },
+    { "id": 2, "tasks": ["1.3"] },
+    { "id": 3, "tasks": ["1.4", "2.1", "2.4"] },
+    { "id": 4, "tasks": ["2.2", "2.3", "2.5", "3.1"] },
+    { "id": 5, "tasks": ["2.7", "3.2", "5.1", "5.4", "5.5", "5.6"] },
+    { "id": 6, "tasks": ["5.2", "5.3", "5.7", "5.8", "6.1"] },
+    { "id": 7, "tasks": ["6.2", "6.3"] },
+    { "id": 8, "tasks": ["7.1", "7.2"] }
   ]
 }
 ```

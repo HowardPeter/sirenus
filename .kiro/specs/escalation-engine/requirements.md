@@ -2,142 +2,148 @@
 
 ## Introduction
 
-Code side of module M2 Detection: the CloudWatch_Adapter maps a CloudWatch alarm state change to an Incident_Event and posts it, SigV4-signed, to the Ingest_Stub, which validates it, answers 202 or 400, logs one line and stores nothing (M3 later replaces only its accept step). The event shape comes only from `contracts/incident-event/v0/schema.json`; where the contract README and `docs/briefs/m2-escalation-engine.md` disagree, the contract wins. Out of scope: Terraform and infra requests (see `docs/briefs/`), state machine, storage, roster, ack API, voice, beacon, dedup and ordering guards (M3), level 1 Whisper, burn-rate numbers in `details`, and alert sources other than CloudWatch.
+Module M3 Escalation. The Escalation_Engine turns an Incident_Event into an Incident, pages the primary tier, escalates to the secondary tier when nobody acks, and stops when someone acks or the alarm resolves. Every step writes one Timeline_Event. The Engine replaces the body of the Ingest_Stub `accept` step defined in spec `escalation-adapter` (Requirement 9); the route, authentication, status codes, validation and the `incident_event_received` line stay as specified there. The event shape comes only from `contracts/incident-event/v0`; its Levels and Dedup and ordering sections apply and are not restated. The light and the call are stubs that only write a Timeline_Event; real telephony (M4) and hardware (M6) replace the stub bodies. Out of scope: Connect, Polly, IoT, firmware, Telegram, WebSocket push, the control room, the read API, rotations, overrides, multiple teams, RBAC, SMS, inbound calls, level 1 Whisper paging, autopsy and drill scoring.
 
 ## Glossary
 
-- **Incident_Event**: The document defined by `contracts/incident-event/v0/schema.json`, open (carries a level) or resolve (carries none).
-- **Alarm_State_Change_Event**: The EventBridge event "CloudWatch Alarm State Change" (source `aws.cloudwatch`) for a metric or composite alarm.
-- **Alarm_ARN**: The first element of `resources` of that event.
-- **Current_State / Previous_State**: `detail.state.value` / `detail.previousState.value` of that event.
-- **Event_Time**: The top-level `time` of that event.
-- **CloudWatch_Adapter**: The Lambda in `services/cloudwatch-adapter`.
-- **Ingest_Stub**: The Lambda in `services/ingest` behind `POST /v0/incident-events`.
-- **INGEST_URL**: The adapter's only required configuration, the full URL of that endpoint.
-- **Attempt**: One signed POST to INGEST_URL with its own signature and 5 s timeout; at most 2 per invocation, 1000 ms apart.
-- **Retryable_Failure**: An Attempt that ends in a network error, timeout, signing failure, HTTP 5xx, or HTTP 4xx other than 400 and 413.
-- **Log_Line**: One console call writing one single-line JSON object with a `msg` key. Severity is the console method, never a key.
-- **Absent_Marker**: JSON `null`, written in place of a missing value in a Log_Line.
-- **PII**: Phone numbers, email addresses, names and other on-call contact data.
+- **Escalation_Engine**: The M3 code behind `accept`, the Ack_API and the Workflow.
+- **Incident_Event**: The document defined by `contracts/incident-event/v0`.
+- **Incident**: One record opened by a page and closed when its alarm returns to OK, with a core-assigned Incident_Id.
+- **Ingest_Stub**: The ingest route and `accept` step, as defined in `escalation-adapter`.
+- **CloudWatch_Adapter**: The CloudWatch alert adapter, as defined in `escalation-adapter`.
+- **Incident_Id**: The unique identifier of an Incident, usable as a Workflow execution name.
+- **Workflow**: The Step Functions Standard execution that runs the escalation for one Incident.
+- **Level**: Severity 0 to 3 as defined by the contract README. Never used for Tier.
+- **Tier**: The on-call position: tier 1 primary, tier 2 secondary.
+- **Roster**: The static list of on-call entries, one per Tier.
+- **Tier_Wait**: The configured number of seconds the Workflow waits for an ack at one Tier.
+- **Ack_API**: The single HTTP endpoint that records an ack.
+- **Ack_Channel**: How an ack arrived: `web` or `phone`.
+- **Timeline_Event**: One append-only item of an Incident, of type `opened`, `light_set`, `call_requested`, `acked`, `escalated`, `unacknowledged` or `closed`.
+- **Terminal_Event**: A `closed` Timeline_Event.
+- **PII**: Phone numbers and other on-call contact data. Names and roles are not PII here.
 
 ## Requirements
 
-### Requirement 1: Open an incident when an alarm enters ALARM
+### Requirement 1: Open one incident per page
 
-**User Story:** As an on-call engineer, I want an alarm in ALARM to become an open incident event, so that the core pages the primary.
-
-#### Acceptance Criteria
-
-1. WHEN the CloudWatch_Adapter receives an Alarm_State_Change_Event whose Current_State is `ALARM`, with a Previous_State of `OK`, `INSUFFICIENT_DATA`, `ALARM` or absent, THE CloudWatch_Adapter SHALL build one open Incident_Event with level 2 and never level 1.
-2. THE CloudWatch_Adapter SHALL build every Incident_Event so that it passes the contract schema and carries no field the schema does not define.
-3. WHEN the same Alarm_State_Change_Event is received more than once, THE CloudWatch_Adapter SHALL build byte-identical Incident_Event bodies, with no dependence on wall-clock time, random values or invocation count.
-4. IF an `ALARM` event lacks data needed for a schema-valid Incident_Event, THEN THE CloudWatch_Adapter SHALL emit no partial event and SHALL follow the failure rules of Requirements 4 to 8.
-
-### Requirement 2: Resolve an incident when an alarm returns to OK
-
-**User Story:** As an on-call engineer, I want a recovered alarm to close the incident, so that the light turns green and escalation stops, even after a data gap.
+**User Story:** As an on-call engineer, I want a level 2 open event to start exactly one incident, so that the primary is paged once.
 
 #### Acceptance Criteria
 
-1. WHEN the CloudWatch_Adapter receives an Alarm_State_Change_Event whose Current_State is `OK`, with a Previous_State of `ALARM`, `INSUFFICIENT_DATA` or absent, THE CloudWatch_Adapter SHALL build a schema-valid resolve Incident_Event with no level, without filtering on the Previous_State.
-2. THE CloudWatch_Adapter SHALL give a resolve Incident_Event the same `dedupKey` as the open Incident_Event of the same alarm, so that the core can match them.
-3. IF a resolve Incident_Event cannot be built schema-valid, THEN THE CloudWatch_Adapter SHALL emit no event and SHALL follow the failure rules of Requirements 4 to 8.
+1. WHEN the Escalation_Engine accepts an open Incident_Event of level 2 and no Incident is open for its `dedupKey`, THE Escalation_Engine SHALL create one Incident with a new Incident_Id, start one Workflow execution for it and write an `opened` Timeline_Event.
+2. THE Escalation_Engine SHALL assign each Incident_Id as unique, 1 to 80 characters long, using only letters, digits, `-` and `_`.
+3. WHEN a Workflow starts for an Incident of level 2, THE Workflow SHALL write one `light_set` Timeline_Event at level 2 and, WHEN the Roster has an entry for tier 1, one `call_requested` Timeline_Event for tier 1.
+4. IF an open Incident_Event has level 1, THEN THE Escalation_Engine SHALL create no Incident, start no Workflow execution, request no call and answer as accepted.
+5. THE Escalation_Engine SHALL store each Incident and its Timeline_Events in one table, with the Incident_Id as partition key and one item per Timeline_Event.
+6. WHEN the Escalation_Engine creates an Incident, THE Escalation_Engine SHALL store the `eventId`, `dedupKey`, `occurredAt`, `summary` and level of the opening Incident_Event on the Incident and add no field to the Incident_Event.
 
-### Requirement 3: Ignore INSUFFICIENT_DATA and unmapped states
+### Requirement 2: No duplicate incidents and ordering guards
 
-**User Story:** As an on-call engineer, I want missing metric data and surprise state values to stay quiet, so that nobody is paged and nothing invalid is sent.
-
-#### Acceptance Criteria
-
-1. IF the Current_State is not exactly `ALARM` or `OK` (case-sensitive), including `INSUFFICIENT_DATA`, any other string, an empty value, a non-string or an absent value, THEN THE CloudWatch_Adapter SHALL build no Incident_Event, send no request to INGEST_URL, call no other AWS service and complete without throwing.
-2. WHEN the CloudWatch_Adapter skips an event under criterion 1, THE CloudWatch_Adapter SHALL write exactly one `console.log` line with `msg` `alarm_state_ignored` and the keys `eventId`, `alarmName`, `state` and `previousState`, using the Absent_Marker for each missing value and keeping the key.
-
-### Requirement 4: Identity fields and malformed input
-
-**User Story:** As a core developer, I want stable identity fields and a safe reaction to malformed input, so that duplicate deliveries are recognised and a bad event never loops.
+**User Story:** As an on-call engineer, I want repeated and out-of-order events to be harmless, so that nobody is paged twice and no zombie incident stays open.
 
 #### Acceptance Criteria
 
-1. THE CloudWatch_Adapter SHALL set the contract schema version, `eventId` to the top-level `id`, `dedupKey` to the Alarm_ARN, `source.kind` to `cloudwatch-alarm` and `source.ref` to the Alarm_ARN, each with no change to case, whitespace or characters.
-2. IF the `source` is not `aws.cloudwatch`, or the `detail-type` is not "CloudWatch Alarm State Change", or the `id` is absent or empty, or the Alarm_ARN is absent, empty or only whitespace, or the `detail` object is absent, THEN THE CloudWatch_Adapter SHALL write exactly one `console.error` line naming the missing or wrong item and the source `id` (or the Absent_Marker), send no request and return without throwing.
-3. IF the `id` or the Alarm_ARN would produce a value that fails the contract schema, THEN THE CloudWatch_Adapter SHALL handle it under Requirement 7.
+1. IF an open Incident_Event arrives for a `dedupKey` that already has an open Incident whose Workflow execution has started, THEN THE Escalation_Engine SHALL create no Incident, start no Workflow execution and write no Timeline_Event, whether its level is the same or lower.
+2. IF an Incident_Event repeats an `eventId` that is processed, meaning its Incident is written and its Workflow execution has started, THEN THE Escalation_Engine SHALL change no stored data, start no Workflow execution and answer the sender as accepted.
+3. WHEN two open Incident_Events for the same `dedupKey` arrive concurrently and no Incident is open for it, THE Escalation_Engine SHALL create exactly one Incident and start exactly one Workflow execution, and answer the sender as accepted for both events.
+4. IF a resolve Incident_Event has an `occurredAt` earlier than the `occurredAt` of the open Incident for its `dedupKey`, THEN THE Escalation_Engine SHALL leave that Incident open, write no Timeline_Event and answer the sender as accepted.
+5. WHEN a resolve Incident_Event is processed, THE Escalation_Engine SHALL record its `occurredAt` as the last resolve time of its `dedupKey`, replacing a recorded time only if the new `occurredAt` is later.
+6. IF an open Incident_Event has an `occurredAt` earlier than the recorded last resolve time of its `dedupKey`, THEN THE Escalation_Engine SHALL create no Incident, start no Workflow execution and answer the sender as accepted.
+7. IF a resolve Incident_Event arrives for a `dedupKey` with no open Incident, THEN THE Escalation_Engine SHALL change no Incident, write no Timeline_Event and answer the sender as accepted.
+8. WHEN an open Incident_Event arrives for a `dedupKey` whose latest Incident is closed and whose `occurredAt` is not earlier than the recorded last resolve time, THE Escalation_Engine SHALL open a new Incident.
+9. IF an open Incident_Event repeats an `eventId` or a `dedupKey` whose Incident is written but has no started Workflow execution, THEN THE Escalation_Engine SHALL start that Workflow execution, keyed by the Incident_Id, and create no second Incident.
 
-### Requirement 5: Timestamp in UTC
+### Requirement 3: Durable before acceptance
 
-**User Story:** As an on-call engineer, I want the true state-change time on every event, so that MTTA and MTTR start at the alarm and not at the adapter run.
-
-#### Acceptance Criteria
-
-1. THE CloudWatch_Adapter SHALL derive `occurredAt` from `detail.state.timestamp` and not from the clock time of the adapter run, converting a numeric offset (with or without a colon) or `Z` to an RFC 3339 UTC string ending in `Z` that denotes the same instant.
-2. IF `detail.state.timestamp` is missing, not a string, empty or unparseable, THEN THE CloudWatch_Adapter SHALL derive `occurredAt` from the Event_Time alone, so that a retried invocation gives the same value, and write exactly one `console.warn` line that names the fallback and carries `eventId`.
-3. IF both timestamps are missing or unparseable, THEN THE CloudWatch_Adapter SHALL write exactly one `console.error` line naming the unparseable timestamps with `eventId`, send no request and return without throwing.
-
-### Requirement 6: Summary and display-only details
-
-**User Story:** As a control room user, I want a short plain-English summary and source context without personal data, so that The Operator can read it aloud and the UI can show it.
+**User Story:** As a core developer, I want an event acknowledged to the adapter only once it is safely stored and running, so that a retry never loses a page or doubles it.
 
 #### Acceptance Criteria
 
-1. THE CloudWatch_Adapter SHALL clean summary text by replacing control characters with spaces, removing `<` and `>`, collapsing whitespace, trimming, and cutting to at most 140 characters without splitting a surrogate pair, for open and resolve events alike and without adding SSML or other markup.
-2. THE CloudWatch_Adapter SHALL build `summary` from the cleaned `detail.configuration.description`, and from the cleaned `detail.alarmName` when the description is absent, not a string or empty after cleaning.
-3. IF both cleaned sources are empty or absent, THEN THE CloudWatch_Adapter SHALL write exactly one `console.error` line with `eventId`, send no request and return without throwing.
-4. THE CloudWatch_Adapter SHALL set `details` to an object with exactly the keys `alarmName` (from `detail.alarmName`), `region` (from the top-level `region`) and `reason` (from `detail.state.reason`) and copy no other field into it.
-5. IF a `details` source value is absent, not a string or empty, THEN THE CloudWatch_Adapter SHALL omit that key, using an empty object when all three are omitted.
-6. IF the `reason` is longer than 500 characters, THEN THE CloudWatch_Adapter SHALL truncate it to 500 characters or fewer.
+1. WHEN the Incident has been written and its Workflow execution has started, THE Escalation_Engine SHALL let `accept` complete, so that the Ingest_Stub answers 202.
+2. IF writing the Incident fails, or starting the Workflow execution fails, THEN THE Escalation_Engine SHALL let `accept` fail, so that the Ingest_Stub answers 500 as in `escalation-adapter` 9.7.
+3. IF `accept` failed after the Incident was written but before the Workflow execution started, THEN THE Escalation_Engine SHALL keep the stored Incident unchanged, so that a retry can start the Workflow execution as in 2.9.
+4. WHEN an Incident_Event is retried with the same `eventId` after a failed `accept`, THE Escalation_Engine SHALL end with exactly one Incident and exactly one Workflow execution for it.
+5. WHEN the Workflow execution for an Incident already exists, THE Escalation_Engine SHALL treat starting it again as success, with no second execution created.
 
-### Requirement 7: Validated and signed delivery
+### Requirement 4: Escalate from tier 1 to tier 2
 
-**User Story:** As a core developer, I want every outgoing event checked and sent over an IAM-protected endpoint, so that only valid events from the adapter open incidents.
-
-#### Acceptance Criteria
-
-1. WHEN the CloudWatch_Adapter has built an Incident_Event, THE CloudWatch_Adapter SHALL validate it against the contract schema before any request.
-2. IF validation reports errors, THEN THE CloudWatch_Adapter SHALL write exactly one `console.error` line with `eventId` and the validation errors, send no request and return without throwing, because a retry cannot fix an adapter bug.
-3. WHEN the Incident_Event is valid, THE CloudWatch_Adapter SHALL POST it as JSON to INGEST_URL, signing every Attempt with AWS Signature Version 4 for `execute-api`, with a fresh signature and credentials from the Lambda execution role.
-4. IF an Attempt has not completed within 5 s, THEN THE CloudWatch_Adapter SHALL abort it and treat it as a network error.
-5. IF an Attempt cannot be signed because credentials or Region are unavailable, THEN THE CloudWatch_Adapter SHALL send no request for that Attempt and treat it as a Retryable_Failure.
-6. WHEN a response is a redirect, THE CloudWatch_Adapter SHALL not follow it, so that the signed request is never re-sent to another URL.
-
-### Requirement 8: Retry semantics
-
-**User Story:** As an operator, I want a transient failure retried once in-process and a permanent failure not retried, so that no page is lost to a short blip and no bad event loops.
+**User Story:** As an on-call engineer, I want the secondary called when the primary does not answer, so that the incident always reaches a person.
 
 #### Acceptance Criteria
 
-1. WHEN an Attempt ends in HTTP 2xx, THE CloudWatch_Adapter SHALL make no further Attempt, write exactly one `console.log` line with `msg` `incident_event_sent` and the keys `eventId`, `action`, `dedupKey` and `status`, and return without throwing.
-2. WHEN an Attempt ends in a Retryable_Failure and fewer than 2 Attempts were made, THE CloudWatch_Adapter SHALL write one `console.warn` line with `msg` `incident_event_retry` and the keys `eventId`, `attempt` (1 or 2) and `reason` (`http_<status>`, `timeout`, `network_error` or `signing_error`), wait 1000 ms and make the next Attempt.
-3. WHEN the second Attempt ends in a Retryable_Failure, THE CloudWatch_Adapter SHALL write one `console.error` line with `msg` `incident_event_failed` and the same keys as criterion 2, and SHALL throw so that Lambda retries and the failure destination receives the event.
-4. WHEN an Attempt ends in HTTP 400 or 413, or in a status that is not 2xx, 4xx or 5xx, THE CloudWatch_Adapter SHALL make no further Attempt, write one `console.error` line with `msg` `incident_event_rejected` and the keys `eventId`, `status` and `body` (the untrusted response text cut to 500 characters), and return without throwing.
-5. WHEN an Attempt ends in a Retryable_Failure, THE CloudWatch_Adapter SHALL write no `incident_event_sent` or `incident_event_rejected` line for that Attempt, so that one invocation writes at most one `incident_event_sent` line.
-6. WHEN a second Attempt or a repeated invocation sends the same event, THE CloudWatch_Adapter SHALL send identical `eventId`, `occurredAt` and every other field.
+1. WHEN a tier 1 `call_requested` Timeline_Event is written, THE Workflow SHALL wait for an ack for at most the tier 1 Tier_Wait, measured in seconds from that event.
+2. WHEN the tier 1 Tier_Wait ends without an ack, THE Workflow SHALL write an `escalated` Timeline_Event first, then raise the Incident to level 3, then write a `light_set` Timeline_Event at level 3 and, WHEN the Roster has an entry for tier 2, a `call_requested` Timeline_Event for tier 2, in either order.
+3. WHEN the tier 2 `call_requested` Timeline_Event is written, THE Workflow SHALL wait for an ack for at most the tier 2 Tier_Wait, measured in seconds from that event.
+4. WHEN the tier 2 Tier_Wait ends without an ack, THE Workflow SHALL write one `unacknowledged` Timeline_Event and keep the Incident open at level 3 until the Incident resolves.
+5. WHEN an ack is recorded while a Tier_Wait is live, THE Workflow SHALL write no `escalated` or `unacknowledged` Timeline_Event for that wait and request no further call after the `acked` Timeline_Event.
+6. THE Escalation_Engine SHALL read both Tier_Waits from configuration as positive whole numbers of seconds, and apply each value exactly as configured, with no randomness or jitter.
+7. IF a Tier_Wait value is missing or is not a positive whole number, THEN THE Escalation_Engine SHALL start no Workflow execution, write no call request and let `accept` fail.
+8. THE Workflow SHALL start no tier 3 and SHALL repeat no call round.
 
-### Requirement 9: Ingest stub
+### Requirement 5: Ack through one API
 
-**User Story:** As a core developer, I want the endpoint to reject bad events at the door and log accepted ones, so that the core only sees valid Incident_Events and M2 can be checked by `scripts/golden-path`.
-
-#### Acceptance Criteria
-
-1. WHEN the Ingest_Stub receives a body of at most 256 KB (262,144 bytes) after decoding that is a valid Incident_Event, THE Ingest_Stub SHALL run its accept step and respond 202 with `{"accepted":true,"eventId":"<eventId>"}`.
-2. WHERE the request marks the body as base64, THE Ingest_Stub SHALL decode it before parsing.
-3. IF the body is missing, empty or not valid JSON, THEN THE Ingest_Stub SHALL respond 400 with `{"accepted":false,"errors":[{"message":"body is not valid JSON"}]}`.
-4. IF the body is valid JSON but fails the contract schema, THEN THE Ingest_Stub SHALL respond 400 with `{"accepted":false,"errors":[...]}` listing at most 50 errors, each with `instancePath`, `keyword`, `message` and `params`.
-5. IF the base64 body cannot be decoded, or the decoded body exceeds 256 KB, THEN THE Ingest_Stub SHALL respond 400 with one error whose message says the body is not valid base64 or is too large, without parsing it.
-6. IF the Ingest_Stub responds 400, THEN THE Ingest_Stub SHALL not run the accept step, SHALL include no request body or `summary` value in the response, and SHALL write exactly one `console.warn` line with `msg` `incident_event_invalid` carrying the count of validation errors and no part of the body.
-7. IF the accept step rejects or throws, THEN THE Ingest_Stub SHALL respond 500 with `{"accepted":false,"errors":[{"message":"internal error"}]}` and write exactly one `console.error` line carrying `eventId` and an error name.
-8. WHEN the accept step has completed, THE Ingest_Stub SHALL write exactly one `console.log` line with exactly the keys `msg` (`incident_event_received`), `eventId`, `action`, `dedupKey` and, for an open event only, `level` (the incident level, no `null` on resolve), and no such line on any 400 or 500.
-9. THE Ingest_Stub SHALL set `Content-Type: application/json` on every response (202, 400 and 500).
-
-### Requirement 10: Configuration, core independence and logging
-
-**User Story:** As the owner, I want a core that works for any alarm, needs no secrets and logs without personal data, so that Sirenus stays a real tool and one event can be traced through both handlers.
+**User Story:** As an on-call engineer, I want one ack path for phone, web and virtual phone, so that an ack always behaves the same.
 
 #### Acceptance Criteria
 
-1. THE CloudWatch_Adapter SHALL read INGEST_URL as its only required configuration, THE Ingest_Stub SHALL read no environment variable, and neither SHALL read a phone number, Connect identifier or secret.
-2. IF INGEST_URL is missing, empty or only whitespace, THEN THE CloudWatch_Adapter SHALL fail at cold start with an error that names INGEST_URL, send no request and use no default.
-3. THE Ingest_Stub SHALL write no `summary` or `details` to any log, persist nothing and call no AWS service.
-4. WHEN an Alarm_State_Change_Event arrives from any alarm name, account or Region, THE CloudWatch_Adapter SHALL apply the same mapping rules, and THE services code SHALL depend on nothing under `demo-harness/` or `infra/demo/`.
-5. THE CloudWatch_Adapter and the Ingest_Stub SHALL write each Log_Line with a non-empty `msg` of at most 500 characters, carry severity by console method, and use the `level` key only for the incident level in `incident_event_received`.
-6. THE CloudWatch_Adapter and the Ingest_Stub SHALL write the `msg` values `incident_event_received`, `incident_event_sent`, `alarm_state_ignored`, `incident_event_rejected`, `incident_event_retry`, `incident_event_failed` and `incident_event_invalid` exactly as written, because `scripts/golden-path` counts them.
-7. WHEN a Log_Line relates to an Incident_Event, THE handler SHALL carry that event's `eventId`, and each handler SHALL write at least one such line per processed event.
-8. THE CloudWatch_Adapter and the Ingest_Stub SHALL write no PII, signed header, credential or full Alarm_State_Change_Event to any log, and IF a handler fails while processing an event, THEN THE handler SHALL write one `console.error` line that names the failed step without them.
+1. WHEN the Ack_API receives a request with an Incident_Id and an Ack_Channel of `web` or `phone` for an open Incident that is waiting for an ack, or that already has an `unacknowledged` Timeline_Event, THE Ack_API SHALL derive the Tier from the Incident's current wait (tier 2 after `unacknowledged`), write one `acked` Timeline_Event with the on-call name, Tier, Ack_Channel and time, stop the wait for that Tier if one is live, and keep the Incident at level 3 until it resolves.
+2. THE Ack_API SHALL NOT include the wait handle of the Incident in any response.
+3. IF the Incident_Id names no known Incident, THEN THE Ack_API SHALL answer not found and write no Timeline_Event.
+4. IF the Incident was already acked, whether it is still open or already closed, THEN THE Ack_API SHALL answer "already acked" with the first ack's Tier and Ack_Channel and write no Timeline_Event.
+5. IF the Incident is closed and was never acked, or no wait is live between the `escalated` and the tier 2 `call_requested` Timeline_Events, THEN THE Ack_API SHALL answer that the Incident is not waiting for an ack and write no Timeline_Event; an acked and then closed Incident gets the "already acked" answer of 5.4.
+6. IF an ack and the end of a Tier_Wait happen at the same time, THEN THE Escalation_Engine SHALL record exactly one outcome for that wait: either one `acked` Timeline_Event, or one `escalated` or `unacknowledged` Timeline_Event, never both.
+7. WHEN two acks for one Incident arrive at the same time, THE Ack_API SHALL write one `acked` Timeline_Event and answer "already acked" to the other.
+8. IF a request has an Ack_Channel other than `web` or `phone`, or has no Incident_Id, THEN THE Ack_API SHALL answer a client error and write no Timeline_Event.
+9. THE Ack_API SHALL accept IAM-signed callers only and reject all other callers.
+
+### Requirement 6: Close on resolve
+
+**User Story:** As an on-call engineer, I want a resolved alarm to close the incident from any state, so that the light turns green and no one is called afterwards.
+
+#### Acceptance Criteria
+
+1. WHEN a resolve Incident_Event passes the ordering guard for an open Incident, in any of the states waiting on tier 1, waiting on tier 2, acked or unacknowledged, THE Escalation_Engine SHALL write one `light_set` Timeline_Event at level 0 and then one `closed` Timeline_Event as the last item of the Incident.
+2. WHEN an Incident is closed, THE Escalation_Engine SHALL write no `call_requested` or `escalated` Timeline_Event after the Terminal_Event.
+3. IF a resolve arrives while an ack or a Tier_Wait end is being processed for the same Incident, THEN THE Escalation_Engine SHALL write exactly one `light_set` at level 0 followed by exactly one Terminal_Event, and no `call_requested` or `escalated` Timeline_Event after it.
+4. WHEN an Incident is closed, THE Escalation_Engine SHALL end its Workflow execution.
+5. WHEN a resolve Incident_Event is received for an already closed Incident, THE Escalation_Engine SHALL write no second Terminal_Event and no second `light_set` Timeline_Event.
+6. IF a resolve Incident_Event fails the ordering guard, THEN THE Escalation_Engine SHALL leave the Incident open and write no `closed` Timeline_Event.
+
+### Requirement 7: Timeline
+
+**User Story:** As a control room user, I want one ordered story per incident, so that the screen, the script and the autopsy read the same facts.
+
+#### Acceptance Criteria
+
+1. WHEN the Escalation_Engine records a Timeline_Event, THE Escalation_Engine SHALL write it as a new item and update or delete no existing Timeline_Event item of that Incident; the Incident item itself may be updated.
+2. WHEN the Escalation_Engine records a Timeline_Event, THE Escalation_Engine SHALL give it a sequence number strictly greater than that of every earlier Timeline_Event of the same Incident, so that reading by sequence number returns the events in the order they were written.
+3. WHEN an Incident follows any branch (ack at tier 1, ack at tier 2, or no ack), THE Escalation_Engine SHALL number its Timeline_Events in steps of 1 starting at 1, with no gap.
+4. WHEN an Incident is opened, THE Escalation_Engine SHALL write the `opened` Timeline_Event with sequence number 1.
+5. WHEN an Incident is closed, THE Escalation_Engine SHALL write the `closed` Timeline_Event as the highest-numbered item and write no Timeline_Event for that Incident after it.
+6. THE Escalation_Engine SHALL give each Timeline_Event its type, Incident_Id and time, plus the data its type needs: Level for `light_set`; Tier, on-call name and role for `call_requested` and `acked`; Ack_Channel for `acked`.
+7. IF a Timeline_Event write is repeated by a retry, THEN THE Escalation_Engine SHALL leave exactly one item for that event, with the same sequence number and content as the first write.
+8. THE design.md SHALL propose the Timeline_Event shape for the owner to promote to `contracts/timeline-event`.
+
+### Requirement 8: Roster and PII
+
+**User Story:** As the owner, I want phone numbers kept out of everything the core stores or shows, so that a leak of data or logs exposes no contact data.
+
+#### Acceptance Criteria
+
+1. WHEN the Workflow reaches a Tier, THE Escalation_Engine SHALL read the on-call entry for that Tier from the Roster, each entry holding a name, a role, a Tier and the name of the secret parameter that holds the phone number.
+2. THE Escalation_Engine SHALL write no phone number to the table, a Timeline_Event, the Workflow input, a log line or an API response.
+3. WHERE the call step is a stub, THE call step SHALL write one `call_requested` Timeline_Event per Tier reached that has a Roster entry and read no phone number from the secret store.
+4. IF the Roster has no entry for a Tier, THEN THE Workflow SHALL write no `call_requested` Timeline_Event for that Tier, treat its wait as ended without an ack (4.2 for tier 1, 4.4 for tier 2), and end the Tier step without an unhandled error.
+
+### Requirement 9: Waits, independence and logging
+
+**User Story:** As the owner, I want a core that is configured, not hard-coded, and works for any alert source, so that Sirenus stays a real tool.
+
+#### Acceptance Criteria
+
+1. WHEN valid Incident_Events are posted to the Ingest_Stub without the CloudWatch_Adapter or the demo, THE Escalation_Engine SHALL open, escalate and close Incidents as specified in requirements 1 to 8.
+2. THE Escalation_Engine SHALL depend on nothing under `demo-harness/` or `infra/demo/` and contain no demo alarm name.
+3. THE Escalation_Engine SHALL keep the `escalation-adapter` 10.6 `msg` values unchanged and list every new `msg` value in design.md.
+4. THE Escalation_Engine SHALL write log lines under `escalation-adapter` 10.5 and 10.8, and include no `summary`, `details` or PII in them.
+5. THE Escalation_Engine SHALL use "level" only for severity (0 to 3) and "tier" only for the on-call position in every name it exposes.

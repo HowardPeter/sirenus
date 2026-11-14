@@ -11,3 +11,4 @@ dist
 .build
 .config.kiro
 tasks.meta.json
+logs

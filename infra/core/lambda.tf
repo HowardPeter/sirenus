@@ -1,4 +1,4 @@
-# M2 Detection: cloudwatch-adapter + ingest stub.
+# M2 Detection (cloudwatch-adapter) + M3 Escalation (ingest, ack-api, step functions).
 # Build first (outside Terraform): cd services && npm ci && npm run build
 
 # --- Code --------------------------------------------------------------------
@@ -24,7 +24,7 @@ resource "aws_lambda_function" "fn" {
   #checkov:skip=CKV_AWS_117:Calls only the public API Gateway endpoint; a VPC would add a NAT for nothing.
   #checkov:skip=CKV_AWS_116:Adapter uses an async on-failure destination (SQS) instead of a DLQ; ingest is invoked synchronously by API Gateway.
   #checkov:skip=CKV_AWS_272:Code signing is out of scope for the hackathon.
-  #checkov:skip=CKV_AWS_173:Env holds only the ingest URL, no secrets; AWS-managed key is enough.
+  #checkov:skip=CKV_AWS_173:Env holds only URLs, names, ARNs and wait seconds, no secrets; AWS-managed key is enough.
   #checkov:skip=CKV_AWS_50:X-Ray is not used; the golden-path script times via log lines.
   #checkov:skip=CKV_AWS_115:Account concurrency limit is too low to reserve.
   for_each = local.functions
@@ -40,13 +40,11 @@ resource "aws_lambda_function" "fn" {
   timeout          = each.value.timeout_s
   memory_size      = each.value.memory_mb
 
-  # Only the adapter gets env (INGEST_URL). The ingest Lambda gets none.
+  # Env per function in local.functions. No phone number, Connect value or secret.
   dynamic "environment" {
-    for_each = each.key == "cloudwatch-adapter" ? [1] : []
+    for_each = length(each.value.env) > 0 ? [1] : []
     content {
-      variables = {
-        INGEST_URL = "${aws_apigatewayv2_stage.default.invoke_url}${local.ingest_path}"
-      }
+      variables = each.value.env
     }
   }
 

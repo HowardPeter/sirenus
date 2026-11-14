@@ -34,7 +34,8 @@ One spec per subsystem, named after the module:
 | Spec | Module |
 | --- | --- |
 | `demo-harness` | M1 Target app |
-| `escalation-engine` | M2 Detection (code side), M3 Escalation |
+| `escalation-adapter` | M2 Detection (code side) |
+| `escalation-engine` | M3 Escalation |
 | `voice-operator` | M4 The Operator |
 | `beacon-firmware` | M6 Beacon |
 | `control-room-ui` | M7 Control room |
