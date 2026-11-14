@@ -9,6 +9,10 @@ const servicesDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultEntries = {
   "cloudwatch-adapter": "cloudwatch-adapter/index.ts",
   ingest: "ingest/index.ts",
+  "ack-api": "ack-api/index.ts",
+  "notify-light": "notify-light/index.ts",
+  "notify-call": "notify-call/index.ts",
+  "mark-wait-ended": "mark-wait-ended/index.ts",
 };
 
 // Bundled CJS deps (ajv, parts of the AWS SDK) call require(); provide it in ESM output.

@@ -9,11 +9,15 @@
   "scripts": {
     "build": "node esbuild.config.mjs",
     "test": "vitest run",
+    "test:sfn": "vitest run --config vitest.sfn.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@aws-crypto/sha256-js": "5.2.0",
+    "@aws-sdk/client-dynamodb": "3.1168.0",
+    "@aws-sdk/client-sfn": "3.1168.0",
     "@aws-sdk/credential-provider-node": "3.972.95",
+    "@aws-sdk/lib-dynamodb": "3.1168.0",
     "@smithy/protocol-http": "5.6.2",
     "@smithy/signature-v4": "5.7.5",
     "ajv": "8.17.1",

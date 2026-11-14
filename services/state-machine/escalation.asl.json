@@ -1,0 +1,244 @@
+{
+  "Comment": "Sirenus escalation workflow: two tiers, each a Parallel of light and call, then the wait-end guard. See .kiro/specs/escalation-engine/design.md (Workflow).",
+  "StartAt": "Tier1",
+  "States": {
+    "Tier1": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "Tier1Light",
+          "States": {
+            "Tier1Light": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${NotifyLightFunctionArn}",
+                "Payload": {
+                  "incidentId.$": "$.incidentId",
+                  "level": 2
+                }
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": ["States.ALL"],
+                  "Next": "Tier1LightFailed"
+                }
+              ],
+              "End": true
+            },
+            "Tier1LightFailed": {
+              "Type": "Pass",
+              "Comment": "A light failure must not fail the Parallel: that would cancel the call branch and cut the ack wait short.",
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "Tier1Call",
+          "States": {
+            "Tier1Call": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+              "Parameters": {
+                "FunctionName": "${NotifyCallFunctionArn}",
+                "Payload": {
+                  "incidentId.$": "$.incidentId",
+                  "tier": 1,
+                  "taskToken.$": "$$.Task.Token"
+                }
+              },
+              "TimeoutSecondsPath": "$.tier1WaitSeconds",
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": ["States.ALL"],
+                  "Next": "Tier1CallWaitEnded"
+                }
+              ],
+              "End": true
+            },
+            "Tier1CallWaitEnded": {
+              "Type": "Pass",
+              "Comment": "Timeout, NoRosterEntry or IncidentNotOpen: end this branch normally so the Parallel finishes and the guard runs.",
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": null,
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "Tier1WaitEnded"
+        }
+      ],
+      "Next": "Tier1WaitEnded"
+    },
+    "Tier1WaitEnded": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${MarkWaitEndedFunctionArn}",
+        "Payload": {
+          "incidentId.$": "$.incidentId",
+          "tier": 1
+        }
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.guard",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException", "WaitEndedConflictError"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Tier1Outcome"
+    },
+    "Tier1Outcome": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.guard.result",
+          "StringEquals": "escalate",
+          "Next": "Tier2"
+        }
+      ],
+      "Default": "Done"
+    },
+    "Tier2": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "Tier2Light",
+          "States": {
+            "Tier2Light": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${NotifyLightFunctionArn}",
+                "Payload": {
+                  "incidentId.$": "$.incidentId",
+                  "level": 3
+                }
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": ["States.ALL"],
+                  "Next": "Tier2LightFailed"
+                }
+              ],
+              "End": true
+            },
+            "Tier2LightFailed": {
+              "Type": "Pass",
+              "Comment": "A light failure must not fail the Parallel: that would cancel the call branch and cut the ack wait short.",
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "Tier2Call",
+          "States": {
+            "Tier2Call": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+              "Parameters": {
+                "FunctionName": "${NotifyCallFunctionArn}",
+                "Payload": {
+                  "incidentId.$": "$.incidentId",
+                  "tier": 2,
+                  "taskToken.$": "$$.Task.Token"
+                }
+              },
+              "TimeoutSecondsPath": "$.tier2WaitSeconds",
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": ["States.ALL"],
+                  "Next": "Tier2CallWaitEnded"
+                }
+              ],
+              "End": true
+            },
+            "Tier2CallWaitEnded": {
+              "Type": "Pass",
+              "Comment": "Timeout, NoRosterEntry or IncidentNotOpen: end this branch normally so the Parallel finishes and the guard runs.",
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": null,
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "Tier2WaitEnded"
+        }
+      ],
+      "Next": "Tier2WaitEnded"
+    },
+    "Tier2WaitEnded": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${MarkWaitEndedFunctionArn}",
+        "Payload": {
+          "incidentId.$": "$.incidentId",
+          "tier": 2
+        }
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.guard",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException", "WaitEndedConflictError"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Done"
+    },
+    "Done": {
+      "Type": "Succeed"
+    }
+  }
+}
