@@ -13,8 +13,9 @@ Golden path: step 3 (incident opens, light and call go out), step 4 (no ack, esc
 ## Module
 
 - **Module:** M3 Escalation. **Spec:** `escalation-engine`, a new spec. The M2 code side lives in `escalation-adapter` (done); refer to its requirements by ID, don't restate them. **Needs:** M2 (done) and `contracts/incident-event/v0`.
+- **Where the code goes:** `services/ingest/` stays the HTTP shell (handler, body decoding, validation, response codes, the received log line) and keeps its M2 tests. Only `services/ingest/accept.ts` changes, into a thin call to new M3 code. All incident logic lives in **new folders** under `services/` (names are Kiro's design), so the M2 code and its properties are not reshaped.
 - **Kiro builds**, in `services/`, one folder per handler with tests next to them:
-  - the real `accept` for `ingest` (open and resolve);
+  - the incident logic behind `accept` (open and resolve): conditional write, dedup, ordering guards, start the execution;
   - the **ack API** handler;
   - the Lambdas the state machine calls (create/close incident, notify light, notify call, mark escalated, mark unacknowledged). Names and split are Kiro's design.
   - the **state machine definition** (ASL JSON) in `services/`, not in `infra/`. Terraform loads it with `templatefile`, so use `${...}` placeholders for every Lambda ARN and name them in the infra brief you send back.
