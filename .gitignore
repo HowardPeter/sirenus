@@ -12,3 +12,4 @@ dist
 .config.kiro
 tasks.meta.json
 logs
+outputs

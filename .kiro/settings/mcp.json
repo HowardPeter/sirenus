@@ -16,7 +16,7 @@
       "disabled": false,
       "autoApprove": ["resolve-library-id", "get-library-docs"]
     },
-    "aws-api-readonly": {
+    "aws-api-apse1": {
       "command": "uvx",
       "args": ["awslabs.aws-api-mcp-server@latest"],
       "env": {
@@ -24,6 +24,23 @@
         "READ_OPERATIONS_ONLY": "true",
         "FASTMCP_LOG_LEVEL": "ERROR"
       },
+      "disabled": false,
+      "autoApprove": []
+    },
+    "aws-api-use1": {
+      "command": "uvx",
+      "args": ["awslabs.aws-api-mcp-server@latest"],
+      "env": {
+        "AWS_REGION": "us-east-1",
+        "READ_OPERATIONS_ONLY": "true",
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "disabled": false,
+      "autoApprove": []
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest", "--isolated"],
       "disabled": false,
       "autoApprove": []
     }

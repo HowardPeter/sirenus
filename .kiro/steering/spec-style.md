@@ -46,3 +46,13 @@ Specs are read by judges and by Kiro in later sessions. Long specs cost context 
 - Secrets, phone numbers or ARNs.
 
 Kiro tool state (`tasks.meta.json`, `.config.kiro`) is exempt from these rules and line budgets.
+
+## When the budget is tight
+
+- Never merge behaviours to fit a line or criteria budget. If a requirement needs more than ~8 criteria, split the requirement; if the file goes over budget, split the spec. A long criterion with "and then", "in this order" or two IF branches is two criteria.
+- Line budgets measure size, not density: one criterion per line, one sentence per criterion where possible.
+
+## Never cut for length
+
+- Every state a behaviour depends on is named, including "none" (e.g. no live wait, closed, already acked). An undefined state is a bug, not brevity.
+- Concurrency and ordering decisions that make the system correct (conditional writes, races, idempotency keys, what runs before what) stay in design.md with their reason. "Lives in code" is for exact details only: regexes, key lists, field names.

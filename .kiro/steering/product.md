@@ -6,7 +6,7 @@ inclusion: always
 
 Sirenus is AWS incident alerting built for Kiroween 2026 (Frankenstein category, solo). When an alarm fires, it lights a physical beacon and phones the on-call with a Polly voice ("The Operator"). If nobody acks, it escalates to the next person. A Nightmare Drill mode breaks a demo app with AWS FIS and scores how fast people respond.
 
-Full agent context: #[[file:PROJECT_CONTEXT.md]]. If it disagrees with the Implementation Handbook, the Handbook wins.
+Full agent context: #[[file:PROJECT_CONTEXT.local.md]]. If it disagrees with the Implementation Handbook, the Handbook wins.
 
 ## Users
 
