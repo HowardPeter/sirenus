@@ -1,4 +1,4 @@
-// Build tests for services/esbuild.config.mjs (Requirements 17.2, 17.5-17.9).
+// Build tests for services/esbuild.config.mjs (Requirements 17.2, 17.5-17.9; voice-operator 7.1).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -27,6 +27,7 @@ const HANDLERS = [
   "mark-wait-ended",
   "ingest",
   "cloudwatch-adapter",
+  "operator-flow-ack",
 ] as const;
 
 const tempDirs: string[] = [];
@@ -40,7 +41,10 @@ function sha256(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
-/** Records path -> mtimeMs for a folder and everything under it (skips node_modules). */
+/** Generated names that Terraform or npm write at any time; committed sources stay watched. */
+const SKIPPED = /^(node_modules|\.terraform|\.build|\.terraform\.lock\.hcl|.*\.tfstate.*)$/;
+
+/** Records path -> mtimeMs for a folder and everything under it (skips generated files above). */
 function mtimeSnapshot(root: string): Record<string, number> {
   const out: Record<string, number> = {};
   if (!existsSync(root)) return out;
@@ -48,7 +52,9 @@ function mtimeSnapshot(root: string): Record<string, number> {
     out[p] = statSync(p).mtimeMs;
     if (statSync(p).isDirectory()) {
       for (const name of readdirSync(p)) {
-        if (name === "node_modules") continue;
+        if (SKIPPED.test(name)) continue;
+        // Terraform writes outputs here (infra/outputs/core.json).
+        if (path.join(p, name) === path.join(repoRoot, "infra", "outputs")) continue;
         walk(path.join(p, name));
       }
     }
@@ -88,7 +94,7 @@ describe("build", () => {
     await buildAll({ outDir: hashOutB });
   }, 60_000);
 
-  it("dist holds exactly the six bundles", () => {
+  it("dist holds exactly the seven bundles", () => {
     expect(readdirSync(distDir).sort()).toEqual(HANDLERS.map((h) => `${h}.mjs`).sort());
   });
 

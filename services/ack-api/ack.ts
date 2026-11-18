@@ -23,7 +23,11 @@ export type AckResult =
   | { readonly result: "acked"; readonly tier: Tier; readonly channel: AckChannel }
   | { readonly result: "already_acked"; readonly tier: Tier; readonly channel: AckChannel }
   | { readonly result: "not_waiting" }
-  | { readonly result: "not_found" };
+  | { readonly result: "not_found" }
+  | { readonly result: "bad_request" };
+
+/** Optional Tier_Hint. "invalid" marks a hint that was present but not the integer 1 or 2 (6.5). */
+export type TierHint = Tier | "invalid";
 
 export const ACK_STEP_KEY = "acked";
 const DEFAULT_MAX_ATTEMPTS = 5;
@@ -56,7 +60,12 @@ function asChannel(value: unknown): AckChannel | undefined {
  * Records one ack and releases the live wait. The ack commits first; a failed release is logged and the
  * ack still stands, because the guard Lambdas treat a recorded ack as the winner (5.6).
  */
-export async function recordAck(deps: AckDeps, incidentId: string, channel: AckChannel): Promise<AckResult> {
+export async function recordAck(
+  deps: AckDeps,
+  incidentId: string,
+  channel: AckChannel,
+  hint?: TierHint,
+): Promise<AckResult> {
   const { store } = deps;
   const now = deps.now ?? (() => new Date());
   const maxAttempts = deps.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
@@ -74,6 +83,8 @@ export async function recordAck(deps: AckDeps, incidentId: string, channel: AckC
         return { result: "already_acked", tier: firstTier, channel: firstChannel };
       }
     }
+    // An invalid hint loses to not_found and already_acked, and wins over not_waiting (6.5, 6.6, 6.8).
+    if (hint === "invalid") return { result: "bad_request" };
     if (incident["status"] !== "open") return { result: "not_waiting" };
 
     const stage = incident["tierStage"];
@@ -88,6 +99,9 @@ export async function recordAck(deps: AckDeps, incidentId: string, channel: AckC
     } else {
       return { result: "not_waiting" };
     }
+
+    // The hint is checked against the stage read in this pass; the transaction below conditions on that stage (6.9).
+    if (hint !== undefined && hint !== tier) return { result: "not_waiting" };
 
     const entry = await readRosterEntry(store, tier);
     if (entry === undefined) return { result: "not_waiting" };

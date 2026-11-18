@@ -1,0 +1,247 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "43dd3582-62af-4210-9ee7-de0f77276025",
+  "Actions": [
+    {
+      "Identifier": "43dd3582-62af-4210-9ee7-de0f77276025",
+      "Type": "UpdateFlowLoggingBehavior",
+      "Parameters": {
+        "FlowLoggingBehavior": "Enabled"
+      },
+      "Transitions": {
+        "NextAction": "86e80645-da5b-4ebf-bfa5-1da07be28e8e"
+      }
+    },
+    {
+      "Identifier": "86e80645-da5b-4ebf-bfa5-1da07be28e8e",
+      "Type": "UpdateContactTextToSpeechVoice",
+      "Parameters": {
+%{ if voice_mode == "fixed" ~}
+        "TextToSpeechVoice": ${jsonencode(voice_id)},
+        "TextToSpeechEngine": ${jsonencode(voice_engine)},
+        "TextToSpeechStyle": "None"
+%{ else ~}
+        "TextToSpeechVoice": "$.Attributes.voiceId",
+        "TextToSpeechEngine": "$.Attributes.voiceEngine"
+%{ endif ~}
+      },
+      "Transitions": {
+        "NextAction": "d3844764-5c6e-49e0-af84-6d30fa80ec10",
+        "Errors": [
+          {
+            "NextAction": "d3844764-5c6e-49e0-af84-6d30fa80ec10",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "d3844764-5c6e-49e0-af84-6d30fa80ec10",
+      "Type": "UpdateContactData",
+      "Parameters": {
+        "LanguageCode": "en-US"
+      },
+      "Transitions": {
+        "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+        "Errors": [
+          {
+            "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+      "Type": "GetParticipantInput",
+      "Parameters": {
+        "StoreInput": "False",
+        "InputTimeLimitSeconds": "8",
+        "SSML": "$.Attributes.script"
+      },
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Conditions": [
+          {
+            "NextAction": "0b7fb0f7-ddf4-42e8-98e1-4d66915e9419",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["1"]
+            }
+          },
+          {
+            "NextAction": "da6c7472-9eb0-4506-856f-8e42563426b7",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["9"]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "InputTimeLimitExceeded"
+          },
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "da6c7472-9eb0-4506-856f-8e42563426b7",
+      "Type": "Loop",
+      "Parameters": {
+        "LoopCount": "3"
+      },
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Conditions": [
+          {
+            "NextAction": "3363d23d-0a58-4052-8afb-88feb5d757f9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["ContinueLooping"]
+            }
+          },
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["DoneLooping"]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "0b7fb0f7-ddf4-42e8-98e1-4d66915e9419",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": ${jsonencode(flow_ack_lambda_arn)},
+        "InvocationTimeLimitSeconds": "5",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaInvocationAttributes": {
+          "incidentId": "$.Attributes.incidentId",
+          "tier": "$.Attributes.tier"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Transitions": {
+        "NextAction": "6f1c2a4e-8b3d-4e7a-9c15-2d8e0f4b7a61",
+        "Errors": [
+          {
+            "NextAction": "a9e47d20-3c6b-4f58-8e21-7b0d5c9f1e34",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "6f1c2a4e-8b3d-4e7a-9c15-2d8e0f4b7a61",
+      "Type": "Compare",
+      "Parameters": {
+        "ComparisonValue": "$.External.result"
+      },
+      "Transitions": {
+        "NextAction": "a9e47d20-3c6b-4f58-8e21-7b0d5c9f1e34",
+        "Conditions": [
+          {
+            "NextAction": "c90e47f0-a522-4bdd-aa30-77d652d36108",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["acked"]
+            }
+          },
+          {
+            "NextAction": "5d2b8e61-0f4a-4c39-b7e8-1a6c3d9e2f05",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["not_waiting"]
+            }
+          },
+          {
+            "NextAction": "a9e47d20-3c6b-4f58-8e21-7b0d5c9f1e34",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["failed"]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "a9e47d20-3c6b-4f58-8e21-7b0d5c9f1e34",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "c90e47f0-a522-4bdd-aa30-77d652d36108",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Acknowledged. Escalation stopped."
+      },
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "5d2b8e61-0f4a-4c39-b7e8-1a6c3d9e2f05",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "This call came too late. The escalation has already moved on."
+      },
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "a9e47d20-3c6b-4f58-8e21-7b0d5c9f1e34",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "The acknowledgement could not be recorded. Please use the Sirenus dashboard."
+      },
+      "Transitions": {
+        "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+        "Errors": [
+          {
+            "NextAction": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "d5abdef9-e0bc-45b6-a9ac-0148684e68cd",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}

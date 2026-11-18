@@ -2,10 +2,10 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { logError, logInfo, logWarn } from "../shared/log";
 import type { AckChannel } from "../engine/table";
-import type { AckResult } from "./ack";
+import type { AckResult, TierHint } from "./ack";
 
 export interface AckHandlerDeps {
-  readonly recordAck: (incidentId: string, channel: AckChannel) => Promise<AckResult>;
+  readonly recordAck: (incidentId: string, channel: AckChannel, hint?: TierHint) => Promise<AckResult>;
 }
 
 const HEADERS = { "content-type": "application/json" } as const;
@@ -23,7 +23,7 @@ function badRequest(): APIGatewayProxyStructuredResultV2 {
 
 function parseRequest(
   event: APIGatewayProxyEventV2,
-): { incidentId: string; channel: AckChannel } | undefined {
+): { incidentId: string; channel: AckChannel; hint?: TierHint } | undefined {
   if (event.body === undefined || event.body === null) return undefined;
   let text = event.body;
   if (event.isBase64Encoded) text = Buffer.from(text, "base64").toString("utf8");
@@ -35,10 +35,11 @@ function parseRequest(
     return undefined;
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-  const { incidentId, channel } = value as Record<string, unknown>;
+  const { incidentId, channel, tier } = value as Record<string, unknown>;
   if (typeof incidentId !== "string" || !INCIDENT_ID.test(incidentId)) return undefined;
   if (channel !== "web" && channel !== "phone") return undefined;
-  return { incidentId, channel };
+  if (!("tier" in value) || tier === undefined) return { incidentId, channel };
+  return { incidentId, channel, hint: tier === 1 || tier === 2 ? tier : "invalid" };
 }
 
 export function createAckHandler(
@@ -48,7 +49,9 @@ export function createAckHandler(
     const request = parseRequest(event);
     if (request === undefined) return badRequest();
     try {
-      const outcome = await deps.recordAck(request.incidentId, request.channel);
+      const outcome = request.hint === undefined
+        ? await deps.recordAck(request.incidentId, request.channel)
+        : await deps.recordAck(request.incidentId, request.channel, request.hint);
       switch (outcome.result) {
         case "acked":
           logInfo("ack_recorded", {
@@ -62,6 +65,8 @@ export function createAckHandler(
         case "not_waiting":
           logWarn("ack_rejected", { code: "not_waiting" });
           return respond(409, { result: "not_waiting" });
+        case "bad_request":
+          return badRequest();
         case "not_found":
           logWarn("ack_rejected", { code: "not_found" });
           return respond(404, { result: "not_found" });

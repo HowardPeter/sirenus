@@ -78,6 +78,43 @@ output "roster_phone_params" {
   value       = local.roster_phone_params
 }
 
+# --- M4 The Operator ---
+
+output "operator_flow_ack_function_name" {
+  description = "operator-flow-ack (Flow_Lambda, key 1) Lambda name."
+  value       = aws_lambda_function.fn["operator-flow-ack"].function_name
+}
+
+output "operator_flow_ack_log_group_name" {
+  description = "operator-flow-ack log group (flow_ack_result, flow_ack_failed lines)."
+  value       = aws_cloudwatch_log_group.fn["operator-flow-ack"].name
+}
+
+output "operator_flow_id" {
+  description = "Operator contact flow id (not secret; code reads it from SSM)."
+  value       = aws_connect_contact_flow.operator.contact_flow_id
+}
+
+output "ssm_prefix" {
+  description = "Common start of the Sirenus SSM parameter names (notify-call SSM_PREFIX)."
+  value       = local.ssm_prefix
+}
+
+output "source_number_param" {
+  description = "Connect source number SSM SecureString name (created by scripts/seed-roster; the owner sets the number)."
+  value       = local.source_number_param
+}
+
+output "call_start_failed_alarm_name" {
+  description = "CloudWatch alarm on notify-call call_start_failed lines (not a page alarm)."
+  value       = aws_cloudwatch_metric_alarm.call_start_failed.alarm_name
+}
+
+output "call_mode" {
+  description = "notify-call CALL_MODE (stub or real)."
+  value       = var.call_mode
+}
+
 # Handoff file for Kiro and scripts/golden-path. Non-sensitive values only.
 resource "local_file" "outputs" {
   filename        = "${path.module}/../outputs/core.json"
@@ -115,5 +152,14 @@ resource "local_file" "outputs" {
     roster_phone_params            = local.roster_phone_params
     tier1_wait_seconds             = var.tier1_wait_seconds
     tier2_wait_seconds             = var.tier2_wait_seconds
+
+    # M4 The Operator (no Connect instance id or alias: code reads the id from SSM)
+    call_mode                        = var.call_mode
+    operator_flow_ack_function_name  = aws_lambda_function.fn["operator-flow-ack"].function_name
+    operator_flow_ack_log_group_name = aws_cloudwatch_log_group.fn["operator-flow-ack"].name
+    operator_flow_id                 = aws_connect_contact_flow.operator.contact_flow_id
+    ssm_prefix                       = local.ssm_prefix
+    source_number_param              = local.source_number_param
+    call_start_failed_alarm_name     = aws_cloudwatch_metric_alarm.call_start_failed.alarm_name
   })}\n"
 }

@@ -1,4 +1,4 @@
-# M2 Detection (cloudwatch-adapter) + M3 Escalation (ingest, ack-api, step functions).
+# M2 Detection (cloudwatch-adapter) + M3 Escalation (ingest, ack-api, step functions) + M4 Operator (operator-flow-ack).
 # Build first (outside Terraform): cd services && npm ci && npm run build
 
 # --- Code --------------------------------------------------------------------

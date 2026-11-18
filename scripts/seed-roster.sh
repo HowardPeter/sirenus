@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # M3 roster seed: SSM phone parameters (placeholder) + ROSTER items in the core table.
+# M4: also the Connect source number parameter (placeholder), named by source_number_param.
 # Reads names from infra/outputs/core.json (written by `terraform apply` in infra/core).
 #
-# A real phone number is never in this script, the repo or the table. The table holds only the
+# A real phone or source number is never in this script, the repo, Terraform state or the table. The table holds only the
 # SSM parameter name. Parameters are created with value PLACEHOLDER only if missing, so the
 # owner's real number (set by hand) is never overwritten. Set it with:
 #   aws ssm put-parameter --overwrite --type SecureString --name <param> --value '<number>'
@@ -20,8 +21,9 @@ usage() {
   cat <<USAGE
 Usage: $(basename "$0") [--skip-tier 1|2] [--dry-run]
 
-Creates the roster SSM parameters (SecureString, value PLACEHOLDER, only if missing) and
-writes ROSTER / TIER#1, TIER#2 items to the core table.
+Creates the roster SSM parameters and the Connect source number parameter (SecureString,
+value PLACEHOLDER, only if missing; never overwritten) and writes ROSTER / TIER#1, TIER#2
+items to the core table.
 
   --skip-tier N  Do not write tier N; delete its ROSTER item if present (missing-roster test).
                  The SSM parameter is left alone.
@@ -68,12 +70,12 @@ run() {
 }
 
 ensure_param() {
-  local name="$1"
+  local name="$1" description="$2"
   if aws ssm get-parameter --name "$name" --query Parameter.Name --output text >/dev/null 2>&1; then
     echo "param exists, left as is: $name"
   else
     run aws ssm put-parameter --name "$name" --type SecureString --value PLACEHOLDER \
-      --description "Sirenus roster phone number (set by the owner by hand)" >/dev/null
+      --description "$description" >/dev/null
     echo "param created with PLACEHOLDER: $name"
   fi
 }
@@ -101,12 +103,20 @@ seed_tier() {
 for tier in 1 2; do
   param="$(jq -r --arg t "tier$tier" '.roster_phone_params[$t]' "$OUTPUTS")"
   [[ -n "$param" && "$param" != "null" ]] || { echo "roster_phone_params.tier$tier missing in $OUTPUTS" >&2; exit 1; }
-  ensure_param "$param"
+  ensure_param "$param" "Sirenus roster phone number (set by the owner by hand)"
   if [[ "$tier" == 1 ]]; then
     seed_tier 1 "$TIER1_NAME" "$TIER1_ROLE" "$param"
   else
     seed_tier 2 "$TIER2_NAME" "$TIER2_ROLE" "$param"
   fi
 done
+
+# M4: Connect source number (the claimed number calls are placed from).
+SOURCE_PARAM="$(jq -r '.source_number_param // empty' "$OUTPUTS")"
+if [[ -n "$SOURCE_PARAM" ]]; then
+  ensure_param "$SOURCE_PARAM" "Sirenus Connect source number (set by the owner by hand)"
+else
+  echo "warning: source_number_param not in $OUTPUTS (M4 infra not applied); skipped" >&2
+fi
 
 echo "done: table $TABLE, region ${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"

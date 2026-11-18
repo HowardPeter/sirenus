@@ -1,5 +1,6 @@
 # --- IAM -----------------------------------------------------------------------
-# One role per Lambda: own logs, plus what docs/briefs/m3-escalation-engine-infra.md §3 lists.
+# One role per Lambda: own logs, plus what docs/briefs/m3-escalation-engine-infra.md §3 and
+# docs/briefs/m4-voice-operator-infra.md §4 list.
 # One role for the state machine: invoke the three step functions, deliver logs.
 
 data "aws_iam_policy_document" "lambda_trust" {
@@ -86,6 +87,44 @@ data "aws_iam_policy_document" "fn" {
       sid       = "FailWaitNamedError"
       actions   = ["states:SendTaskFailure"]
       resources = ["*"]
+    }
+  }
+
+  # --- M4 notify-call: real call config + start ---
+  # One GetParameters call with decryption reads the roster number and the four Connect/voice
+  # values. The SecureStrings use the AWS managed key alias/aws/ssm, so no kms:Decrypt grant is
+  # needed; add one (on that key only) only if they move to a customer managed key.
+  dynamic "statement" {
+    for_each = each.key == "notify-call" ? [1] : []
+    content {
+      sid     = "ReadCallConfig"
+      actions = ["ssm:GetParameters", "ssm:GetParameter"]
+      resources = [
+        for name in concat(
+          values(local.roster_phone_params),
+          values(local.connect_params),
+          [local.source_number_param],
+        ) : "arn:${data.aws_partition.current.partition}:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${name}"
+      ]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "notify-call" ? [1] : []
+    content {
+      sid       = "StartOperatorCall"
+      actions   = ["connect:StartOutboundVoiceContact"]
+      resources = ["${data.aws_connect_instance.this.arn}/contact/*"]
+    }
+  }
+
+  # --- M4 operator-flow-ack: ack route only ---
+  dynamic "statement" {
+    for_each = each.key == "operator-flow-ack" ? [1] : []
+    content {
+      sid       = "InvokeAckRouteOnly"
+      actions   = ["execute-api:Invoke"]
+      resources = ["${aws_apigatewayv2_api.core.execution_arn}/${aws_apigatewayv2_stage.default.name}/POST/${local.ack_path}"]
     }
   }
 }

@@ -7,7 +7,17 @@ import { describe, expect, it } from "vitest";
 
 const servicesDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const SCOPE = ["engine", "ack-api", "notify-light", "notify-call", "mark-wait-ended", "ingest"] as const;
+// voice-operator: also the Flow_Lambda and the shared modules (Script_Builder, Voice_Config, budget, signer).
+const SCOPE = [
+  "engine",
+  "ack-api",
+  "notify-light",
+  "notify-call",
+  "mark-wait-ended",
+  "ingest",
+  "operator-flow-ack",
+  "shared",
+] as const;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -77,18 +87,23 @@ describe("no phone data scan (Requirements 8.2, 9.4)", () => {
     }
   });
 
-  it("reads no SSM parameter in the engine or any handler", () => {
-    const found = sources.flatMap((f) => ssmUses(readFileSync(f, "utf8")).map((u) => `${rel(f)}: ${u}`));
+  // voice-operator: only notify-call (the real call fork) may read SSM. The scan also covers operator-flow-ack and shared.
+  it("reads no SSM parameter outside notify-call", () => {
+    const found = sources
+      .filter((f) => !rel(f).startsWith("notify-call/"))
+      .flatMap((f) => ssmUses(readFileSync(f, "utf8")).map((u) => `${rel(f)}: ${u}`));
     expect(found).toEqual([]);
   });
 
-  it("depends on no SSM client package", () => {
+  it("depends on the SSM client package only for notify-call", () => {
     const pkg = JSON.parse(readFileSync(join(servicesDir, "package.json"), "utf8")) as Record<string, unknown>;
     const deps = Object.keys({
       ...((pkg["dependencies"] as object | undefined) ?? {}),
       ...((pkg["devDependencies"] as object | undefined) ?? {}),
     });
-    expect(deps.filter((d) => /client-ssm/.test(d))).toEqual([]);
+    expect(deps.filter((d) => /client-ssm/.test(d))).toEqual(["@aws-sdk/client-ssm"]);
+    const importers = sources.filter((f) => /client-ssm/.test(readFileSync(f, "utf8")));
+    expect(importers.every((f) => rel(f).startsWith("notify-call/"))).toBe(true);
   });
 
   it("logs neither summary nor details", () => {

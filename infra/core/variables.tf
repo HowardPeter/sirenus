@@ -61,3 +61,67 @@ variable "tier2_wait_seconds" {
     error_message = "tier2_wait_seconds must be a positive whole number."
   }
 }
+
+# --- M4 The Operator ---------------------------------------------------------------
+
+variable "call_mode" {
+  description = "notify-call mode, passed as CALL_MODE. stub writes call_requested only; real also places the Amazon Connect call."
+  type        = string
+  default     = "stub"
+
+  validation {
+    condition     = contains(["stub", "real"], var.call_mode)
+    error_message = "call_mode must be \"stub\" or \"real\"."
+  }
+}
+
+variable "connect_instance_alias" {
+  description = "Alias of the existing Amazon Connect instance (in var.region). Read through a data source, never imported. Set it only in a git-ignored *.tfvars file or TF_VAR_connect_instance_alias, never in a committed file."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(trimspace(var.connect_instance_alias)) > 0
+    error_message = "connect_instance_alias must not be empty."
+  }
+}
+
+variable "operator_voice" {
+  description = "The Operator's voice: Polly voice id and engine. Rendered into the /operator/voice parameter and, with operator_voice_mode = \"fixed\", into the contact flow."
+  type = object({
+    id     = string
+    engine = string
+  })
+  default = {
+    id     = "Matthew"
+    engine = "generative"
+  }
+
+  validation {
+    condition     = length(trimspace(var.operator_voice.id)) > 0 && length(trimspace(var.operator_voice.engine)) > 0
+    error_message = "operator_voice.id and operator_voice.engine must not be empty."
+  }
+}
+
+variable "operator_voice_mode" {
+  description = "Set voice form in the Operator flow: dynamic reads voiceId/voiceEngine contact attributes; fixed renders var.operator_voice at deploy time. Switch to fixed if a real call takes the Set voice error branch."
+  type        = string
+  default     = "dynamic"
+
+  validation {
+    condition     = contains(["dynamic", "fixed"], var.operator_voice_mode)
+    error_message = "operator_voice_mode must be \"dynamic\" or \"fixed\"."
+  }
+}
+
+variable "alarm_email" {
+  description = "Optional email for the call_start_failed alarm (SNS topic + email subscription; confirm the email once). null = no action. Set it only in a git-ignored *.tfvars file or TF_VAR_alarm_email."
+  type        = string
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.alarm_email == null || can(regex("^[^@\\s]+@[^@\\s]+$", var.alarm_email))
+    error_message = "alarm_email must be null or an email address."
+  }
+}

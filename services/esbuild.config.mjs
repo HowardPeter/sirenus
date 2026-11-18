@@ -13,6 +13,7 @@ const defaultEntries = {
   "notify-light": "notify-light/index.ts",
   "notify-call": "notify-call/index.ts",
   "mark-wait-ended": "mark-wait-ended/index.ts",
+  "operator-flow-ack": "operator-flow-ack/index.ts",
 };
 
 // Bundled CJS deps (ajv, parts of the AWS SDK) call require(); provide it in ESM output.

@@ -23,5 +23,5 @@ function getDeps(): AckDeps {
 }
 
 export const handler = createAckHandler({
-  recordAck: (incidentId, channel) => recordAck(getDeps(), incidentId, channel),
+  recordAck: (incidentId, channel, hint) => recordAck(getDeps(), incidentId, channel, hint),
 });
