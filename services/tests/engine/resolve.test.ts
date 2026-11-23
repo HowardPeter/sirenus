@@ -112,6 +112,27 @@ describe("resolveIncident", () => {
     expect(capture.byMsg("incident_closed")).toHaveLength(1);
   });
 
+  it("stores lightLevel 0 with the close, whatever it was before", async () => {
+    seedOpen(3);
+    table.put({ ...table.get(incidentKey(ID))!, lightLevel: 3 });
+    await resolveIncident(deps(), resolveEvent("2026-01-01T00:05:00Z"));
+    expect(table.get(incidentKey(ID))).toMatchObject({ status: "closed", level: 0, lightLevel: 0 });
+  });
+
+  it("stores lightLevel 0 on an incident that never had a light_set", async () => {
+    seedOpen(3);
+    expect(table.get(incidentKey(ID))).not.toHaveProperty("lightLevel");
+    await resolveIncident(deps(), resolveEvent("2026-01-01T00:05:00Z"));
+    expect(table.get(incidentKey(ID))?.["lightLevel"]).toBe(0);
+  });
+
+  it("leaves lightLevel and level untouched when the resolve is stale", async () => {
+    seedOpen();
+    table.put({ ...table.get(incidentKey(ID))!, lightLevel: 3 });
+    await resolveIncident(deps(), resolveEvent("2025-12-31T23:00:00Z"));
+    expect(table.get(incidentKey(ID))).toMatchObject({ level: 3, lightLevel: 3 });
+  });
+
   it("leaves the incident open when the resolve is older than the open (still records the time)", async () => {
     seedOpen();
     const result = await resolveIncident(deps(), resolveEvent("2025-12-31T23:00:00Z"));

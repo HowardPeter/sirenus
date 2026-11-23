@@ -138,6 +138,26 @@ describe("build", () => {
     expect(JSON.parse(stdout)).toEqual(Object.fromEntries(HANDLERS.map((h) => [h, "function"])));
   });
 
+  it("notify-light and ingest export handler and load with no AWS or IoT environment (2.6, 2.8)", () => {
+    const empty = makeTemp();
+    const names = ["notify-light", "ingest"];
+    for (const h of names) copyFileSync(path.join(distDir, `${h}.mjs`), path.join(empty, `${h}.mjs`));
+    const script =
+      "const out = {};" +
+      "for (const h of " + JSON.stringify(names) + ") {" +
+      "  const m = await import('./' + h + '.mjs');" +
+      "  out[h] = typeof m.handler;" +
+      "}" +
+      "console.log(JSON.stringify(out));";
+    // Only PATH is set: no AWS_*, IoT endpoint or other config is read at import time.
+    const stdout = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: empty,
+      env: { PATH: process.env["PATH"] ?? "" },
+      encoding: "utf8",
+    });
+    expect(JSON.parse(stdout)).toEqual({ "notify-light": "function", ingest: "function" });
+  });
+
   it("a broken entry fails only that handler, names it on stderr, leaves no bundle", async () => {
     const work = makeTemp();
     const out = path.join(work, "out");

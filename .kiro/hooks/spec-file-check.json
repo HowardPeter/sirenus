@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Spec file check and fix",
+      "trigger": "PostFileSave",
+      "description": "When a spec file in .kiro/specs/ is saved, check it for errors and warnings and fix them.",
+      "matcher": "\\.kiro/specs/.+\\.(md|json)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec file under .kiro/specs/ was just saved. Check that file for errors and warnings, then fix any you find. Check: (1) editor diagnostics/problems for the file; (2) the rules in .kiro/steering/spec-style.md: line budgets (requirements.md up to about 160 lines, design.md up to about 310), EARS wording, mandatory section names, one fact in one place, no contradictions, no secrets, phone numbers or ARNs, no restated contract fields; (3) for tasks.md, each task ends with `_Requirements: x.y_` and requirement IDs exist in requirements.md; (4) broken links, malformed markdown, or invalid JSON. Fix only real problems in that file, and keep existing task titles and IDs (see memory spec-rewrite-keep-task-titles-and-ids). Skip tasks.meta.json and .config.kiro. If nothing is wrong, reply with one line saying so. Do not edit other files; if a fix needs a change elsewhere, report it instead."
+      }
+    }
+  ]
+}

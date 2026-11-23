@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sirenus:contract:device-signal:v0",
+  "title": "DeviceSignalV0",
+  "description": "The light state the Sirenus core publishes, retained, to the shared MQTT topic 'sirenus/signal'. Every device subscribes and shows the state its own way. The core does not know which devices exist. No PII.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "level", "incidentId", "seq", "at"],
+  "properties": {
+    "schemaVersion": { "$ref": "#/$defs/SchemaVersion" },
+    "level": { "$ref": "#/$defs/Level" },
+    "incidentId": { "$ref": "#/$defs/IncidentId" },
+    "seq": { "$ref": "#/$defs/Seq" },
+    "at": { "$ref": "#/$defs/At" }
+  },
+  "$defs": {
+    "SchemaVersion": {
+      "title": "SchemaVersion",
+      "description": "Contract major version. Always \"0\" in this folder.",
+      "const": "0"
+    },
+    "Level": {
+      "title": "Level",
+      "description": "Light level: 0 Quiet (incident closed), 1 Whisper (LATER, not published in the MVP), 2 Awake (primary paged), 3 Lost control (escalated to the secondary).",
+      "enum": [0, 1, 2, 3]
+    },
+    "IncidentId": {
+      "title": "IncidentId",
+      "description": "The incident this state belongs to, as assigned by the core. Opaque to devices.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "Seq": {
+      "title": "Seq",
+      "description": "The incident's timeline sequence counter when the core read the state. Grows within one incident and restarts for the next one. At most 2^31 - 1, so it fits a signed 32-bit integer on a microcontroller.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "At": {
+      "title": "At",
+      "description": "When the core published this state, RFC 3339 in UTC with a 'Z' suffix. For display and latency checks only; devices order by seq, not by time.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@sirenus/device-signal",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sirenus device signal contract: the light state the core publishes to devices. JSON Schema + generated TypeScript types.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "gen": "node scripts/gen-types.mjs v0",
+    "gen:check": "node scripts/gen-types.mjs v0 --check",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "json-schema-to-typescript": "15.0.4",
+    "vitest": "3.2.4"
+  }
+}

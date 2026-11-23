@@ -156,7 +156,7 @@ export async function resolveIncident(deps: ResolveDeps, event: ResolveIncidentE
         kind: "update",
         key: incidentKey(incidentId),
         add: { seqCounter: 2 },
-        set: { status: "closed", level: 0 },
+        set: { status: "closed", level: 0, lightLevel: 0 },
         remove: ["waitToken"],
         when: [
           { kind: "attrEquals", attr: "status", value: "open" },

@@ -105,6 +105,8 @@ export async function writeTimelineEvent(
         kind: "update",
         key: incidentKey(incidentId),
         add: { seqCounter: 1 },
+        // A light_set records the level the beacon must show, in the same transaction as the event.
+        ...(body.type === "light_set" ? { set: { lightLevel: body.lightLevel } } : {}),
         when: [
           { kind: "attrEquals", attr: "status", value: "open" },
           { kind: "attrEquals", attr: "seqCounter", value: counter },

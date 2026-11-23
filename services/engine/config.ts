@@ -31,6 +31,16 @@ export function readStateMachineArn(env: Env = process.env): string {
   return requireVariable(env, "STATE_MACHINE_ARN");
 }
 
+/** Read at call time, so a core without devices never needs it (beacon-firmware 2.7, 2.8). */
+export function readIotDataEndpoint(env: Env = process.env): string {
+  return requireVariable(env, "IOT_DATA_ENDPOINT");
+}
+
+/** Read at call time; the contract owns the topic value (beacon-firmware 2.7, 2.8). */
+export function readSignalTopic(env: Env = process.env): string {
+  return requireVariable(env, "SIGNAL_TOPIC");
+}
+
 /** Accepts only plain decimal digits that form a positive, safe integer. */
 export function parseWaitSeconds(raw: string | undefined): number | undefined {
   if (raw === undefined || !/^[0-9]+$/.test(raw)) return undefined;

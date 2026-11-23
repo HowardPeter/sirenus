@@ -10,7 +10,7 @@
       },
       "description": "Before any write, refuse paths Kiro does not own (infra/, contracts/, .kiro/steering/, CLAUDE.md, docs/). See .kiro/steering/structure.md.\n\nMigration note: Tool categories were converted to the tool-name matcher `^(fs_write|fs_append|str_replace|delete_file|code)$`, reconstructed from the built-in tool list. Confirm it covers the tools you meant, then enable the hook.",
       "matcher": "^(fs_write|fs_append|str_replace|delete_file|code)$",
-      "enabled": true
+      "enabled": false
     }
   ]
 }

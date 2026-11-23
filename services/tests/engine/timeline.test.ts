@@ -115,6 +115,43 @@ describe("writeTimelineEvent", () => {
   });
 });
 
+describe("lightLevel on the incident item", () => {
+  it("is absent before the first light_set", () => {
+    expect(table.get(incidentKey(ID))).not.toHaveProperty("lightLevel");
+  });
+
+  it.each([2, 3] as const)("is stored with light_set %i in the same write as the counter", async (lvl) => {
+    const result = await writeTimelineEvent(store, ID, `light:${lvl}`, light(lvl), opts);
+    expect(result).toEqual({ outcome: "written", seq: 2 });
+    expect(table.get(incidentKey(ID))).toMatchObject({ lightLevel: lvl, seqCounter: 2 });
+  });
+
+  it("follows the latest light_set", async () => {
+    await writeTimelineEvent(store, ID, "light:2", light(2), opts);
+    await writeTimelineEvent(store, ID, "light:3", light(3), opts);
+    expect(table.get(incidentKey(ID))?.["lightLevel"]).toBe(3);
+  });
+
+  it("is not written by other event types", async () => {
+    await writeTimelineEvent(store, ID, "call:1", call, opts);
+    expect(table.get(incidentKey(ID))).not.toHaveProperty("lightLevel");
+    await writeTimelineEvent(store, ID, "light:2", light(2), opts);
+    await writeTimelineEvent(store, ID, "call:2", call, opts);
+    expect(table.get(incidentKey(ID))?.["lightLevel"]).toBe(2);
+  });
+
+  it("leaves level with its M3 meaning", async () => {
+    await writeTimelineEvent(store, ID, "light:3", light(3), opts);
+    expect(table.get(incidentKey(ID))).toMatchObject({ level: 2, lightLevel: 3 });
+  });
+
+  it("is not written for a duplicate step key", async () => {
+    await writeTimelineEvent(store, ID, "light:2", light(2), opts);
+    await writeTimelineEvent(store, ID, "light:2", light(3), opts);
+    expect(table.get(incidentKey(ID))?.["lightLevel"]).toBe(2);
+  });
+});
+
 describe("DynamoDB compilation", () => {
   it("compiles the timeline transaction to expressions", () => {
     const update = toTransactItem("T", {

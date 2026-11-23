@@ -27,7 +27,7 @@ Full agent context: #[[file:PROJECT_CONTEXT.local.md]]. If it disagrees with the
 3. Step Functions opens an incident, sets the light to red, and The Operator calls the primary.
 4. Nobody answers. On timeout the secondary is called and the UI goes to level 3.
 5. The secondary presses **1**. Escalation stops; the timeline records who acked and when.
-6. The on-call checks the timeline, error logs and recent CloudTrail events, then runs the "Stop incident" runbook (with confirmation).
+6. The on-call checks the timeline, error logs and recent CloudTrail events, then fixes the cause on their own system. Remediation is outside Sirenus; no runbook.
 7. The alarm returns to OK, the light turns green, and the dashboard shows MTTA/MTTR.
 
 Speed target: alarm → light change and alarm → call start, each under 60 s.
