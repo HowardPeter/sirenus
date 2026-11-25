@@ -2,7 +2,7 @@ name: Keep Alive Supabase (demo-harness)
 
 on:
   schedule:
-    - cron: "0 18 * * 5" # UTC
+    - cron: "0 18 * * 2,5" # UTC
   workflow_dispatch:
 
 jobs:

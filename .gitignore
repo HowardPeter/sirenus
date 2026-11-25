@@ -13,3 +13,5 @@ dist
 tasks.meta.json
 logs
 outputs
+docs
+certs
