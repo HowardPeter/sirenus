@@ -15,3 +15,4 @@ logs
 outputs
 docs
 certs
+web/public/config.json
