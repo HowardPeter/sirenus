@@ -10,7 +10,7 @@
         "type": "agent",
         "prompt": "Check the file just saved for the 'fear is data' rule. Flag Math.random, crypto random, random()/esp_random or time-of-day jitter used to pick a level, color, blink pattern, message or delay. Levels 0-3 must be a pure function of burn rate and time-without-ack (see the Levels table in .kiro/steering/product.md). Random IDs (incident id, request id) and property-test generators in *.test.ts are fine. Also flag any screen flashing in web/ and any beacon blink faster than 3 Hz in firmware/. Report 'deterministic OK' if clean."
       },
-      "enabled": false
+      "enabled": true
     }
   ]
 }
