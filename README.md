@@ -40,6 +40,31 @@ Step Functions pauses on a task token while it waits for an ack. Phone and web a
 
 The core only talks through the incident event contract in `contracts/`. To support a new alert source, write a new adapter. The demo target app and fault injection are plugins, so the core still deploys without them.
 
+## Plugin-first design
+
+Sirenus never calls your app or scans your alarms. It reacts to CloudWatch alarm state changes that AWS sends to EventBridge. Two things decide what it does with an alarm:
+
+| What | Required | Effect |
+| --- | --- | --- |
+| Alarm **name** starts with `sirenus-page-` (`page_alarm_prefix` in `infra/core`) | Yes | ALARM opens an incident, or raises one already open for that alarm. OK closes it. |
+| Alarm **tag** `sirenus:logs` = a log group name prefix | No | The control room shows error logs from matching log groups next to the incident. |
+
+- **Same account and region as the core.** The EventBridge rule only sees alarms on its own regional default bus. An alarm anywhere else never reaches Sirenus. The control room also skips logs and CloudTrail for an alarm ARN in another account or region.
+- **No alarm actions needed.** EventBridge receives every state change on its own. The alarm doesn't have to target SNS.
+- **The alarm description is read aloud on the call.** Keep it at most 140 characters, plain words, no `<` or `>`.
+- **The tag only matters after an incident opens.** When someone opens the incident, the core reads the tag, then queries the matching log groups around the alarm time and redacts the results. Without the tag, paging works the same and the logs section stays empty.
+
+## Alarm-based alerting
+
+Sirenus pages on alarms, not on apps. Any alarm that matches the prefix is picked up with no registration, and the core has no idea which app an alarm belongs to.
+
+- **One alarm, one incident.** The dedup key is the alarm ARN, so each alarm has at most one open incident. Two page alarms from the same app firing together open two incidents and two call flows. To page once per outage, combine the app's alarms into one composite page alarm, as the demo target does with its burn-rate and latency alarms.
+- **One roster for everything.** Every incident calls the same tier 1 and tier 2 people. There is no routing by app or team.
+- **One beacon.** All incidents drive the same light.
+- **Grouping is only by convention.** An alarm's name and its `sirenus:logs` tag hint at which app it belongs to, but the core never uses them to route or group incidents.
+
+The only adapter today is for CloudWatch alarms. The core itself only reads incident events sent to `POST /v0/incident-events` (IAM-protected), so another alert source needs only a new adapter that sends the same event.
+
 ## Deploy the control room
 
 After the core is configured (Terraform in `infra/core`, names in `infra/outputs/core.json`):
@@ -49,8 +74,6 @@ After the core is configured (Terraform in `infra/core`, names in `infra/outputs
 3. Optional demo target: `cd infra/demo && terraform apply`
 4. `scripts/add-operator.sh <email>` for yourself, and `scripts/add-operator.sh --demo judge` for the shared demo account. Its password is only in SSM; the script prints how to read it.
 5. `scripts/deploy-web.sh`, then open the `web_url` output.
-
-To show error logs next to an incident, tag your page alarm with `sirenus:logs` = a log group name prefix, for example `/aws/lambda/my-app-`.
 
 ## Tech stack
 
