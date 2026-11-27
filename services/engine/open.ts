@@ -1,12 +1,14 @@
 // Open path, see design.md "Open path" (1.1, 1.2, 1.4, 1.6, 2.1 to 2.3, 2.6, 2.8, 2.9, 3.1 to 3.3, 3.5, 4.7).
 import { randomBytes } from "node:crypto";
 import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
-import type { OpenIncidentEvent } from "../../contracts/incident-event/v0/types";
-import { logError, logInfo } from "../shared/log";
+import type { IncidentSource, OpenIncidentEvent } from "../../contracts/incident-event/v0/types";
+import { logError, logInfo, logWarn } from "../shared/log";
 import { readTierWaits, type Env } from "./config.js";
 import { isTransactionCancelled, type TableStore, type TxOp } from "./store.js";
 import {
+  LIST_PARTITION,
   buildEventGuardItem,
+  buildListSk,
   dedupLockKey,
   eventGuardKey,
   incidentKey,
@@ -59,6 +61,9 @@ export type OpenOutcome =
 
 const INCIDENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 
+/** Details budget in bytes: `details` is dropped when the UTF-8 size of its JSON text is greater (design "Fix Implementation"). */
+const DETAILS_BUDGET_BYTES = 16384;
+
 /** Time-sortable and unique: base-36 millisecond clock, then 80 random bits. Far below 80 characters (1.2). */
 export function newIncidentId(now: Date = new Date()): string {
   return `inc-${now.getTime().toString(36).padStart(9, "0")}-${randomBytes(10).toString("hex")}`;
@@ -106,6 +111,15 @@ export async function openIncident(deps: OpenDeps, event: OpenIncidentEvent): Pr
   const incidentId = (deps.newIncidentId ?? (() => newIncidentId(now())))();
   if (!INCIDENT_ID_PATTERN.test(incidentId)) throw new Error("generated incident id is invalid");
 
+  // Decided before the transaction; the drop is logged only once the incident exists.
+  let storedDetails: Record<string, unknown> | undefined;
+  let droppedBytes: number | undefined;
+  if (event.details !== undefined) {
+    const bytes = Buffer.byteLength(JSON.stringify(event.details), "utf8");
+    if (bytes > DETAILS_BUDGET_BYTES) droppedBytes = bytes;
+    else storedDetails = event.details;
+  }
+
   // The lock conditions pin the state just read: no open incident and the same last-resolve time.
   const lockCondition = [
     { kind: "attrNotExists", attr: "openIncidentId" } as const,
@@ -128,6 +142,10 @@ export async function openIncident(deps: OpenDeps, event: OpenIncidentEvent): Pr
         dedupKey: event.dedupKey,
         occurredAt: event.occurredAt,
         summary: event.summary,
+        source: { kind: event.source.kind, ref: event.source.ref } satisfies IncidentSource,
+        ...(storedDetails !== undefined && { details: storedDetails }),
+        listPk: LIST_PARTITION,
+        listSk: buildListSk(occurredAtMs, incidentId),
       },
       when: [{ kind: "itemNotExists" }],
     },
@@ -164,6 +182,7 @@ export async function openIncident(deps: OpenDeps, event: OpenIncidentEvent): Pr
   let target = incidentId;
   if (created) {
     logInfo("incident_opened", { incidentId, eventId: event.eventId });
+    if (droppedBytes !== undefined) logWarn("incident_details_dropped", { incidentId, bytes: droppedBytes });
   } else {
     const existing = await step("open_find_existing", undefined, () =>
       findExistingIncident(store, event.eventId, event.dedupKey, occurredAtMs),

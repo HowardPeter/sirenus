@@ -1,6 +1,7 @@
 // Table access: key helpers and item set, see design.md "Data Models".
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import type { IncidentSource } from "../../contracts/incident-event/v0/types";
 
 export interface ItemKey {
   readonly pk: string;
@@ -47,6 +48,21 @@ export function rosterEntryKey(tier: Tier): ItemKey {
   return { pk: ROSTER_PARTITION, sk: `TIER#${tier}` };
 }
 
+/** The constant `listPk` of every incident item: one list partition for the `by-time` index. */
+export const LIST_PARTITION = "INCIDENT";
+
+const LIST_TIME_WIDTH = 16;
+
+/** The only builder of `listSk`: zero-padded epoch ms, `#`, incident id. Text order equals (epoch ms, id) order. */
+export function buildListSk(occurredAtMs: number, incidentId: string): string {
+  if (!Number.isSafeInteger(occurredAtMs) || occurredAtMs < 0) {
+    throw new RangeError("occurredAtMs must be a non-negative integer");
+  }
+  const padded = String(occurredAtMs).padStart(LIST_TIME_WIDTH, "0");
+  if (padded.length > LIST_TIME_WIDTH) throw new RangeError("occurredAtMs is too large");
+  return `${padded}#${incidentId}`;
+}
+
 export type IncidentStatus = "open" | "closed";
 export type TierStage = "tier1" | "tier2" | "exhausted";
 export type AckChannel = "web" | "phone";
@@ -68,6 +84,13 @@ export interface IncidentItem extends ItemKey {
   readonly dedupKey: string;
   readonly occurredAt: string;
   readonly summary: string;
+  /** `{ kind, ref }` of the opening event; read by the web context, not by the engine. */
+  readonly source: IncidentSource;
+  /** `details` of the opening event, stored only within the details budget; never read by the engine. */
+  readonly details?: Record<string, unknown>;
+  /** Keys of the `by-time` index. */
+  readonly listPk: string;
+  readonly listSk: string;
 }
 
 export interface StepMarkerItem extends ItemKey {

@@ -1,6 +1,8 @@
 // Argument parsing for the Fake_Device. Pure: no I/O, no clock.
 // Design: "Argument parsing". Requirements 1.1 to 1.5, 2.1 to 2.5.
 
+import { fileURLToPath } from 'node:url';
+
 export type Mode = 'show' | 'probe' | 'retained';
 
 export type Settings = {
@@ -31,7 +33,10 @@ export type ArgsError = {
 export type ParseResult = { ok: true; settings: Settings } | { ok: false; error: ArgsError };
 
 export const DEFAULT_NAME = 'sim-1';
-export const DEFAULT_OUTPUTS_PATH = 'infra/outputs/core.json';
+/** Absolute path to `infra/outputs/core.json`, resolved from this file (repo root is four levels up). */
+export const DEFAULT_OUTPUTS_PATH = fileURLToPath(
+  new URL('../../../../infra/outputs/core.json', import.meta.url),
+);
 export const DEFAULT_TIMEOUT_SECONDS = { probe: 600, retained: 10 } as const;
 
 const MODES: readonly string[] = ['show', 'probe', 'retained'];

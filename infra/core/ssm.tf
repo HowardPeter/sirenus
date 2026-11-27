@@ -38,3 +38,31 @@ resource "aws_ssm_parameter" "operator_voice" {
 
   tags = { Name = "${local.name_prefix}-operator-voice" }
 }
+
+# --- M6: Device certs in SSM (read by scripts/device-secrets.sh and scripts/fake-device) ---------
+# Amazon Root CA 1 is public and is not stored here.
+
+resource "aws_ssm_parameter" "device_cert" {
+  #checkov:skip=CKV2_AWS_34:A device certificate is public; only the private key is secret.
+  for_each = var.beacon_devices
+
+  name        = "${local.device_param_prefix}/${each.key}/cert"
+  description = "Sirenus M6: IoT certificate PEM of device ${each.key}."
+  type        = "String"
+  value       = aws_iot_certificate.device[each.key].certificate_pem
+
+  tags = { Name = "${local.name_prefix}-device-${each.key}-cert" }
+}
+
+resource "aws_ssm_parameter" "device_key" {
+  #checkov:skip=CKV_AWS_337:AWS managed key alias/aws/ssm is enough for a hackathon device key; a CMK adds cost and grants.
+  for_each = var.beacon_devices
+
+  name        = "${local.device_param_prefix}/${each.key}/key"
+  description = "Sirenus M6: private key PEM of device ${each.key}."
+  type        = "SecureString"
+  key_id      = "alias/aws/ssm"
+  value       = aws_iot_certificate.device[each.key].private_key
+
+  tags = { Name = "${local.name_prefix}-device-${each.key}-key" }
+}

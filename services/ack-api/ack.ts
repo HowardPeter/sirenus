@@ -1,4 +1,4 @@
-// Ack API core, see design.md "Ack API" (5.1 to 5.8). One transaction records the ack, then the wait is released.
+// Ack API core, see design.md "Ack API" (5.1 to 5.8). The caller picks the channel; the JWT route forces `web` in handler.ts. One transaction records the ack, then the wait is released.
 import { logError, logWarn } from "../shared/log";
 import { readRosterEntry } from "../engine/roster";
 import { isTransactionCancelled, type Clause, type TableStore, type TxOp } from "../engine/store";

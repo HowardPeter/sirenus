@@ -56,7 +56,8 @@ afterAll(() => capture.restore());
 
 /** Timestamps are not phone data; remove them before the pattern check. */
 function stripTimestamps(text: string): string {
-  return text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, " ");
+  // Also the zero-padded epoch ms of an incident `listSk`, which is time data too.
+  return text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, " ").replace(/\b\d{16}#/g, " ");
 }
 
 function stringValues(value: unknown, out: string[] = []): string[] {
@@ -120,7 +121,7 @@ describe("Feature: escalation-engine, Property 9: No phone data", () => {
           },
         };
 
-        // The decoy also rides in event details, which the engine must not store.
+        // Details are now stored as received (control-room-wire-fix 2.8); the decoy stays out of them.
         const openEvent: OpenIncidentEvent = {
           schemaVersion: "0",
           eventId: "e-p9",
@@ -130,7 +131,7 @@ describe("Feature: escalation-engine, Property 9: No phone data", () => {
           source: { kind: "manual", ref: "r" },
           summary: "Checkout errors are high.",
           occurredAt: "2026-01-01T00:00:00.000Z",
-          details: { note: s.decoy },
+          details: { note: "checkout 5xx" },
         };
 
         expect(

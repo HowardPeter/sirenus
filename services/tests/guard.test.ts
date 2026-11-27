@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { findViolations, SCANNED_EXTENSIONS } from "../guard-scan";
@@ -33,6 +33,89 @@ describe("static guard over services/ (Requirements 16.1, 16.2, 15.4)", () => {
     expect(files.size).toBeGreaterThan(0);
     expect(files.has(join(servicesDir, "tests", "guard.test.ts"))).toBe(false);
     expect(findViolations(files, repoRoot)).toEqual([]);
+  });
+});
+
+// control-room-ui 8.6, 19.5: one factory for context clients; no log line holds a token, phone number or summary.
+const CONTEXT_CLIENT_PATTERN =
+  /\bnew\s+(?:CloudWatch|CloudWatchLogs|CloudTrail)Client\s*\(|\bcreate(?:CloudWatch|Logs|CloudTrail)Client\b/;
+const CLIENTS_FILE = "web-context/clients.ts";
+const WEB_LOG_FOLDERS = ["web-read", "web-context", "ws-authorizer", "ws-connect", "ws-push", "ack-api"] as const;
+const LOG_CALL_START = /\b(?:logInfo|logWarn|logError|console\.(?:log|warn|error|info|debug))\s*\(/g;
+const SENSITIVE_LOG_FIELD = /\b(?:token|\w*Token|authorization|phone\w*|e164|msisdn|summary)\b/i;
+
+function productionSources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (["node_modules", "dist", "tests"].includes(entry.name)) continue;
+      productionSources(path, out);
+    } else if (/\.(ts|mts)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)) {
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+function logArguments(text: string): string[] {
+  const calls: string[] = [];
+  for (const start of text.matchAll(LOG_CALL_START)) {
+    const open = (start.index ?? 0) + start[0].length;
+    let depth = 1;
+    let i = open;
+    while (i < text.length && depth > 0) {
+      const ch = text[i] as string;
+      if (ch === '"' || ch === "'" || ch === "`") {
+        i++;
+        while (i < text.length && text[i] !== ch) i += text[i] === "\\" ? 2 : 1;
+      } else if (ch === "(") depth++;
+      else if (ch === ")") depth--;
+      i++;
+    }
+    calls.push(text.slice(open, i - 1));
+  }
+  return calls;
+}
+
+/** Log calls whose argument names a sensitive field; string literals are blanked so a msg is not a field. */
+function sensitiveLogCalls(text: string): string[] {
+  return logArguments(text).filter((args) =>
+    SENSITIVE_LOG_FIELD.test(args.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""')),
+  );
+}
+
+describe("control-room-ui scans (Requirements 8.6, 19.5)", () => {
+  const sources = productionSources(servicesDir);
+  const relPath = (f: string) => relative(servicesDir, f).split(sep).join("/");
+
+  it("creates context AWS clients only in web-context/clients.ts", () => {
+    expect(sources.some((f) => relPath(f) === CLIENTS_FILE)).toBe(true);
+    const offenders = sources
+      .filter((f) => relPath(f) !== CLIENTS_FILE && CONTEXT_CLIENT_PATTERN.test(readFileSync(f, "utf8")))
+      .map(relPath);
+    expect(offenders).toEqual([]);
+    expect(CONTEXT_CLIENT_PATTERN.test(readFileSync(join(servicesDir, CLIENTS_FILE), "utf8"))).toBe(true);
+  });
+
+  it("logs no token, phone number or summary in the web folders", () => {
+    const scoped = sources.filter((f) => WEB_LOG_FOLDERS.some((d) => relPath(f).startsWith(`${d}/`)));
+    expect(scoped.length).toBeGreaterThan(5);
+    const calls = scoped.reduce((n, f) => n + logArguments(readFileSync(f, "utf8")).length, 0);
+    expect(calls).toBeGreaterThan(10);
+    const found = scoped.flatMap((f) =>
+      sensitiveLogCalls(readFileSync(f, "utf8")).map((a) => `${relPath(f)}: ${a.replace(/\s+/g, " ").slice(0, 80)}`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("detects violations in synthetic sources", () => {
+    expect(CONTEXT_CLIENT_PATTERN.test("const c = new CloudTrailClient({});")).toBe(true);
+    expect(CONTEXT_CLIENT_PATTERN.test('import { LookupEventsCommand } from "@aws-sdk/client-cloudtrail";')).toBe(false);
+    expect(sensitiveLogCalls('logInfo("m", { token });')).toHaveLength(1);
+    expect(sensitiveLogCalls('logWarn("m", { idToken: t });')).toHaveLength(1);
+    expect(sensitiveLogCalls('logInfo("m", { phoneNumber });')).toHaveLength(1);
+    expect(sensitiveLogCalls('logInfo("m", { summary: e.summary });')).toHaveLength(1);
+    expect(sensitiveLogCalls('logInfo("token_ok", { incidentId });')).toEqual([]);
   });
 });
 

@@ -43,10 +43,10 @@ Speed target: alarm → light change and alarm → call start, each under 60 s.
 
 | Level | When | Beacon | Call | UI |
 | --- | --- | --- | --- | --- |
-| 0 Quiet | SLOs fine | Green | — | Dark, green accent |
-| 1 Whisper | Burn rate rising | Yellow, slow breathe | — | Yellow accent |
-| 2 Awake | Page threshold crossed | Red blink | Primary | Red accent, ack countdown |
-| 3 Lost control | No ack after timeout | Red fast blink | Secondary | Dark red, side panels hidden |
+| 0 Quiet | SLOs fine | Green | — | Light, green accent |
+| 1 Whisper | Burn rate rising | Yellow, slow breathe | — | Light, yellow accent |
+| 2 Awake | Page threshold crossed | Red blink | Primary | Light, red accent, ack countdown |
+| 3 Lost control | No ack after timeout | Red fast blink | Secondary | Solid red status bar, red-tinted page, side facts hidden (navigation stays) |
 
 The beacon flashes at most 3 times per second. The screen never flashes (accessibility and photosensitivity).
 

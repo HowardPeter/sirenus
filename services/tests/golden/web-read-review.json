@@ -1,0 +1,46 @@
+{
+  "incidents": [
+    {
+      "incidentId": "inc-closed-1",
+      "status": "closed",
+      "level": 2,
+      "summary": "5xx burn rate",
+      "occurredAt": "2026-11-19T10:00:00.000Z",
+      "source": {
+        "kind": "cloudwatch-alarm",
+        "ref": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:golden"
+      },
+      "lightLevel": 0,
+      "metrics": {
+        "mttaMs": 90000,
+        "mttrMs": 600000,
+        "escalations": 1,
+        "channel": "phone",
+        "tier": 2
+      }
+    },
+    {
+      "incidentId": "inc-closed-2",
+      "status": "closed",
+      "level": 3,
+      "summary": "p99 latency",
+      "occurredAt": "2026-11-18T10:00:00.000Z",
+      "source": {
+        "kind": "cloudwatch-alarm",
+        "ref": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:golden"
+      },
+      "lightLevel": 0,
+      "metrics": {
+        "mttaMs": null,
+        "mttrMs": 300000,
+        "escalations": 0,
+        "channel": null,
+        "tier": null
+      }
+    }
+  ],
+  "averages": {
+    "mttaMs": 90000,
+    "mttrMs": 450000
+  }
+}

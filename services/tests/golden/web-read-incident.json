@@ -1,0 +1,65 @@
+{
+  "incident": {
+    "incidentId": "inc-detail-1",
+    "status": "open",
+    "level": 3,
+    "summary": "5xx burn rate",
+    "occurredAt": "2026-11-21T10:00:00.000Z",
+    "source": {
+      "kind": "cloudwatch-alarm",
+      "ref": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:golden"
+    },
+    "lightLevel": 3,
+    "details": {
+      "alarm": "golden",
+      "burnRate": 14.4,
+      "windows": [
+        "5m",
+        "1h"
+      ]
+    }
+  },
+  "timeline": [
+    {
+      "incidentId": "inc-detail-1",
+      "seq": 1,
+      "at": "2026-11-21T10:00:00.000Z",
+      "type": "opened",
+      "sourceOccurredAt": "2026-11-21T10:00:00.000Z"
+    },
+    {
+      "incidentId": "inc-detail-1",
+      "seq": 2,
+      "at": "2026-11-21T10:00:05.000Z",
+      "type": "call_requested",
+      "tier": 1,
+      "name": "Ada",
+      "role": "primary"
+    },
+    {
+      "incidentId": "inc-detail-1",
+      "seq": 3,
+      "at": "2026-11-21T10:02:05.000Z",
+      "type": "escalated",
+      "tier": 2
+    },
+    {
+      "incidentId": "inc-detail-1",
+      "seq": 4,
+      "at": "2026-11-21T10:03:00.000Z",
+      "type": "acked",
+      "channel": "phone",
+      "tier": 2,
+      "name": "Grace",
+      "role": "secondary"
+    },
+    {
+      "incidentId": "inc-detail-1",
+      "seq": 5,
+      "at": "2026-11-21T10:10:00.000Z",
+      "type": "closed",
+      "sourceOccurredAt": "2026-11-21T10:10:00.000Z"
+    }
+  ],
+  "serverTime": 1795000000000
+}

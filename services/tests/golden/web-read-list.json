@@ -1,0 +1,28 @@
+{
+  "incidents": [
+    {
+      "incidentId": "inc-open-1",
+      "status": "open",
+      "level": 2,
+      "summary": "5xx burn rate",
+      "occurredAt": "2026-11-20T10:00:00.000Z",
+      "source": {
+        "kind": "cloudwatch-alarm",
+        "ref": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:golden"
+      },
+      "lightLevel": 2
+    },
+    {
+      "incidentId": "inc-open-2",
+      "status": "open",
+      "level": 3,
+      "summary": "p99 latency",
+      "occurredAt": "2026-11-20T09:00:00.000Z",
+      "source": {
+        "kind": "cloudwatch-alarm",
+        "ref": "arn:aws:cloudwatch:us-east-1:111111111111:alarm:golden"
+      }
+    }
+  ],
+  "serverTime": 1795000000000
+}

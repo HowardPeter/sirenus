@@ -1,6 +1,6 @@
 # --- IAM -----------------------------------------------------------------------
-# One role per Lambda: own logs, plus what docs/briefs/m3-escalation-engine-infra.md §3 and
-# docs/briefs/m4-voice-operator-infra.md §4 list.
+# One role per Lambda: own logs, plus what docs/briefs/m3-escalation-engine-infra.md §3,
+# docs/briefs/m4-voice-operator-infra.md §4 and docs/briefs/m7-control-room-infra.md §9 list.
 # One role for the state machine: invoke the three step functions, deliver logs.
 
 data "aws_iam_policy_document" "lambda_trust" {
@@ -15,7 +15,7 @@ data "aws_iam_policy_document" "lambda_trust" {
 
 data "aws_iam_policy_document" "fn" {
   #checkov:skip=CKV_AWS_111:SendTaskSuccess/SendTaskFailure take a task token and support no resource-level permissions.
-  #checkov:skip=CKV_AWS_356:Same: task-token actions only accept "*".
+  #checkov:skip=CKV_AWS_356:Same for task-token actions, logs:GetQueryResults/StopQuery/DescribeLogGroups and cloudtrail:LookupEvents: they only accept "*".
   for_each = local.functions
 
   statement {
@@ -127,6 +127,99 @@ data "aws_iam_policy_document" "fn" {
       resources = ["${aws_apigatewayv2_api.core.execution_arn}/${aws_apigatewayv2_stage.default.name}/POST/${local.ack_path}"]
     }
   }
+
+  # --- M6 light publishers: the signal topic only. RetainPublish is required for the retain flag.
+  # The endpoint comes from env (IOT_DATA_ENDPOINT), so no iot:DescribeEndpoint at runtime.
+  dynamic "statement" {
+    for_each = contains(local.light_publishers, each.key) ? [1] : []
+    content {
+      sid       = "PublishLightState"
+      actions   = ["iot:Publish", "iot:RetainPublish"]
+      resources = [local.signal_topic_arn]
+    }
+  }
+
+  # --- M7 web table ---
+  dynamic "statement" {
+    for_each = contains(keys(local.web_table_actions), each.key) ? [1] : []
+    content {
+      sid       = "WebTableItems"
+      actions   = local.web_table_actions[each.key]
+      resources = [aws_dynamodb_table.web.arn]
+    }
+  }
+
+  # --- M7 web-read: incident list ---
+  dynamic "statement" {
+    for_each = each.key == "web-read" ? [1] : []
+    content {
+      sid       = "QueryIncidentList"
+      actions   = ["dynamodb:Query"]
+      resources = ["${aws_dynamodb_table.main.arn}/index/${local.incidents_gsi_name}"]
+    }
+  }
+
+  # --- M7 web-context: own account and region only (OSS limit) ---
+  dynamic "statement" {
+    for_each = each.key == "web-context" ? [1] : []
+    content {
+      sid       = "ReadAlarmTags"
+      actions   = ["cloudwatch:ListTagsForResource"]
+      resources = ["arn:${data.aws_partition.current.partition}:cloudwatch:${var.region}:${data.aws_caller_identity.current.account_id}:alarm:*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "web-context" ? [1] : []
+    content {
+      sid       = "StartLogQueries"
+      actions   = ["logs:StartQuery"]
+      resources = ["arn:${data.aws_partition.current.partition}:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "web-context" ? [1] : []
+    content {
+      sid = "ReadContextNoResourceLevel"
+      actions = [
+        "cloudtrail:LookupEvents",
+        "logs:DescribeLogGroups",
+        "logs:GetQueryResults",
+        "logs:StopQuery",
+      ]
+      resources = ["*"]
+    }
+  }
+
+  # --- M7 ws-push ---
+  dynamic "statement" {
+    for_each = each.key == "ws-push" ? [1] : []
+    content {
+      sid       = "ReadIncidentStream"
+      actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]
+      resources = [aws_dynamodb_table.main.stream_arn]
+    }
+  }
+
+  # Lambda checks ListStreams when the event source mapping is created.
+  dynamic "statement" {
+    for_each = each.key == "ws-push" ? [1] : []
+    content {
+      sid       = "ListIncidentStreams"
+      actions   = ["dynamodb:ListStreams"]
+      resources = ["${aws_dynamodb_table.main.arn}/stream/*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "ws-push" ? [1] : []
+    content {
+      sid       = "PostToConnections"
+      actions   = ["execute-api:ManageConnections"]
+      resources = ["${aws_apigatewayv2_api.ws.execution_arn}/${local.ws_stage_name}/POST/@connections/*"]
+    }
+  }
 }
 
 resource "aws_iam_role" "fn" {
@@ -208,4 +301,35 @@ resource "aws_iam_role_policy" "sfn" {
   name   = "${local.name_prefix}-escalation-sfn"
   role   = aws_iam_role.sfn.id
   policy = data.aws_iam_policy_document.sfn.json
+}
+
+# --- M7 Control room: API Gateway account role ---------------------------------
+# Used by aws_api_gateway_account.this (api_gateway.tf) for the WebSocket access logs.
+
+data "aws_iam_policy_document" "api_gateway_trust" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["apigateway.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "api_gateway_logs" {
+  count = var.manage_api_gateway_account ? 1 : 0
+
+  name                 = "${local.name_prefix}-api-gateway-logs"
+  description          = "API Gateway account role: writes WebSocket access logs to CloudWatch Logs."
+  assume_role_policy   = data.aws_iam_policy_document.api_gateway_trust.json
+  permissions_boundary = var.workload_boundary_arn # null = no boundary
+
+  tags = { Name = "${local.name_prefix}-api-gateway-logs" }
+}
+
+resource "aws_iam_role_policy_attachment" "api_gateway_logs" {
+  count = var.manage_api_gateway_account ? 1 : 0
+
+  role       = aws_iam_role.api_gateway_logs[0].name
+  policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
 }

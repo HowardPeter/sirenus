@@ -1,0 +1,10 @@
+{
+  "region": "us-east-1",
+  "apiUrl": "https://example.invalid/api",
+  "wsUrl": "wss://example.invalid/ws",
+  "userPoolId": "us-east-1_EXAMPLE",
+  "userPoolClientId": "example-client-id",
+  "cognitoDomain": "example.auth.us-east-1.amazoncognito.com",
+  "tier1WaitSeconds": 0,
+  "tier2WaitSeconds": 0
+}

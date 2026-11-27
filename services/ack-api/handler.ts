@@ -1,4 +1,5 @@
 // Ack API HTTP shell, see design.md "Ack API" status table. IAM auth is enforced by API Gateway (5.9).
+// A second route for signed-in web users carries JWT claims; it forces channel `web` (control-room-ui 11.2, 11.3, 11.8).
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { logError, logInfo, logWarn } from "../shared/log";
 import type { AckChannel } from "../engine/table";
@@ -21,9 +22,17 @@ function badRequest(): APIGatewayProxyStructuredResultV2 {
   return respond(400, { result: "bad_request" });
 }
 
+/** True when API Gateway attached JWT claims, which only the signed-in route does. The IAM route has none. */
+function hasJwtClaims(event: APIGatewayProxyEventV2): boolean {
+  const claims = (event.requestContext as { authorizer?: { jwt?: { claims?: unknown } } } | undefined)?.authorizer?.jwt
+    ?.claims;
+  return typeof claims === "object" && claims !== null;
+}
+
 function parseRequest(
   event: APIGatewayProxyEventV2,
-): { incidentId: string; channel: AckChannel; hint?: TierHint } | undefined {
+  jwt: boolean,
+): { incidentId: string; channel: AckChannel; hint?: TierHint; forced?: boolean } | undefined {
   if (event.body === undefined || event.body === null) return undefined;
   let text = event.body;
   if (event.isBase64Encoded) text = Buffer.from(text, "base64").toString("utf8");
@@ -37,17 +46,22 @@ function parseRequest(
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const { incidentId, channel, tier } = value as Record<string, unknown>;
   if (typeof incidentId !== "string" || !INCIDENT_ID.test(incidentId)) return undefined;
-  if (channel !== "web" && channel !== "phone") return undefined;
-  if (!("tier" in value) || tier === undefined) return { incidentId, channel };
-  return { incidentId, channel, hint: tier === 1 || tier === 2 ? tier : "invalid" };
+  // JWT route: the body channel is ignored, even when present or invalid (11.3, 11.8).
+  if (!jwt && channel !== "web" && channel !== "phone") return undefined;
+  const resolved: AckChannel = jwt ? "web" : (channel as AckChannel);
+  const forced = jwt && "channel" in value;
+  if (!("tier" in value) || tier === undefined) return forced ? { incidentId, channel: resolved, forced } : { incidentId, channel: resolved };
+  const hint: TierHint = tier === 1 || tier === 2 ? tier : "invalid";
+  return forced ? { incidentId, channel: resolved, hint, forced } : { incidentId, channel: resolved, hint };
 }
 
 export function createAckHandler(
   deps: AckHandlerDeps,
 ): (event: APIGatewayProxyEventV2) => Promise<APIGatewayProxyStructuredResultV2> {
   return async (event) => {
-    const request = parseRequest(event);
+    const request = parseRequest(event, hasJwtClaims(event));
     if (request === undefined) return badRequest();
+    if (request.forced === true) logInfo("ack_channel_forced", { incidentId: request.incidentId });
     try {
       const outcome = request.hint === undefined
         ? await deps.recordAck(request.incidentId, request.channel)

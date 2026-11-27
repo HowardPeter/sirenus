@@ -17,6 +17,12 @@ const SCOPE = [
   "ingest",
   "operator-flow-ack",
   "shared",
+  // control-room-ui
+  "web-read",
+  "web-context",
+  "ws-authorizer",
+  "ws-connect",
+  "ws-push",
 ] as const;
 
 function walk(dir: string, out: string[] = []): string[] {

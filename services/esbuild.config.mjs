@@ -14,6 +14,11 @@ const defaultEntries = {
   "notify-call": "notify-call/index.ts",
   "mark-wait-ended": "mark-wait-ended/index.ts",
   "operator-flow-ack": "operator-flow-ack/index.ts",
+  "web-read": "web-read/index.ts",
+  "web-context": "web-context/index.ts",
+  "ws-connect": "ws-connect/index.ts",
+  "ws-authorizer": "ws-authorizer/index.ts",
+  "ws-push": "ws-push/index.ts",
 };
 
 // Bundled CJS deps (ajv, parts of the AWS SDK) call require(); provide it in ESM output.

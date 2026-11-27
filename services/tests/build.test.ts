@@ -1,5 +1,6 @@
-// Build tests for services/esbuild.config.mjs (Requirements 17.2, 17.5-17.9; voice-operator 7.1).
+// Build tests for services/esbuild.config.mjs (Requirements 17.2, 17.5-17.9; voice-operator 7.1; control-room-ui 19.3).
 import { execFileSync } from "node:child_process";
+import { builtinModules } from "node:module";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -28,6 +29,11 @@ const HANDLERS = [
   "ingest",
   "cloudwatch-adapter",
   "operator-flow-ack",
+  "web-read",
+  "web-context",
+  "ws-connect",
+  "ws-authorizer",
+  "ws-push",
 ] as const;
 
 const tempDirs: string[] = [];
@@ -94,7 +100,7 @@ describe("build", () => {
     await buildAll({ outDir: hashOutB });
   }, 60_000);
 
-  it("dist holds exactly the seven bundles", () => {
+  it("dist holds exactly the twelve bundles", () => {
     expect(readdirSync(distDir).sort()).toEqual(HANDLERS.map((h) => `${h}.mjs`).sort());
   });
 
@@ -113,10 +119,10 @@ describe("build", () => {
       const copy = path.join(empty, `${h}.mjs`);
       copyFileSync(path.join(distDir, `${h}.mjs`), copy);
       const src = readFileSync(copy, "utf8");
-      // No bare package imports left; only node: builtins or "module" (from the banner).
+      // No bare package imports left; only Node builtins (with or without node:), incl. "module" from the banner.
       const specs = [...src.matchAll(/^\s*import\s[^"']*?["']([^"']+)["']/gm)].map((m) => m[1] ?? "");
       for (const s of specs) {
-        expect(s.startsWith("node:") || s === "module" || s.startsWith(".")).toBe(true);
+        expect(s.startsWith("node:") || builtinModules.includes(s) || s.startsWith(".")).toBe(true);
       }
     }
     const script =

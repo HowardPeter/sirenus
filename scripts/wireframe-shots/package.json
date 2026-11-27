@@ -1,0 +1,9 @@
+{
+  "name": "wireframe-shots",
+  "private": true,
+  "type": "module",
+  "description": "Render the owner's Claude Design wireframes to one PNG + one text file per wireframe id",
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

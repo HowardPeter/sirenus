@@ -1,4 +1,5 @@
-# M2 Detection (cloudwatch-adapter) + M3 Escalation (ingest, ack-api, step functions) + M4 Operator (operator-flow-ack).
+# M2 Detection (cloudwatch-adapter) + M3 Escalation (ingest, ack-api, step functions) + M4 Operator (operator-flow-ack)
+# + M7 Control room (web-read, web-context, ws-connect, ws-authorizer, ws-push).
 # Build first (outside Terraform): cd services && npm ci && npm run build
 
 # --- Code --------------------------------------------------------------------
@@ -22,7 +23,7 @@ data "archive_file" "fn" {
 
 resource "aws_lambda_function" "fn" {
   #checkov:skip=CKV_AWS_117:Calls only the public API Gateway endpoint; a VPC would add a NAT for nothing.
-  #checkov:skip=CKV_AWS_116:Adapter uses an async on-failure destination (SQS) instead of a DLQ; ingest is invoked synchronously by API Gateway.
+  #checkov:skip=CKV_AWS_116:Adapter uses an async on-failure destination (SQS) instead of a DLQ; ingest and the M7 API functions are invoked synchronously by API Gateway; ws-push drops a batch on purpose (the web refetches).
   #checkov:skip=CKV_AWS_272:Code signing is out of scope for the hackathon.
   #checkov:skip=CKV_AWS_173:Env holds only URLs, names, ARNs and wait seconds, no secrets; AWS-managed key is enough.
   #checkov:skip=CKV_AWS_50:X-Ray is not used; the golden-path script times via log lines.
@@ -71,6 +72,32 @@ resource "aws_lambda_function_event_invoke_config" "adapter" {
       destination = aws_sqs_queue.adapter_failures.arn
     }
   }
+
+  depends_on = [aws_iam_role_policy.fn]
+}
+
+# --- M7 Control room: table stream -> ws-push (docs/briefs/m7-control-room-infra.md §7) --------
+# New timeline events only. A push older than 60 s has no value: the web refetches on a gap.
+
+resource "aws_lambda_event_source_mapping" "ws_push" {
+  event_source_arn               = aws_dynamodb_table.main.stream_arn
+  function_name                  = aws_lambda_function.fn["ws-push"].arn
+  starting_position              = "LATEST"
+  batch_size                     = 10
+  bisect_batch_on_function_error = true
+  maximum_retry_attempts         = 2
+  maximum_record_age_in_seconds  = 60
+
+  filter_criteria {
+    filter {
+      pattern = jsonencode({
+        eventName = ["INSERT"]
+        dynamodb  = { NewImage = { sk = { S = [{ prefix = "E#" }] } } }
+      })
+    }
+  }
+
+  tags = { Name = "${local.name_prefix}-ws-push" }
 
   depends_on = [aws_iam_role_policy.fn]
 }

@@ -93,6 +93,25 @@ describe("voice-operator independence scan (Requirements 7.1, 7.2, 7.4)", () => 
   });
 });
 
+// control-room-ui 19.3: the new handlers never import or name demo code.
+const CONTROL_ROOM_SCOPE = ["web-read", "web-context", "ws-authorizer", "ws-connect", "ws-push", "tests/web-read", "tests/web-context", "tests/ws-authorizer", "tests/ws-connect", "tests/ws-push"] as const;
+
+describe("control-room-ui independence scan (Requirement 19.3)", () => {
+  it("names no demo folder, demo infra path or demo alarm in the new handlers", () => {
+    for (const rel of ["web-read", "web-context", "ws-authorizer", "ws-connect", "ws-push"]) {
+      expect(existsSync(path.join(servicesDir, rel)), `${rel} exists`).toBe(true);
+    }
+    const banned = [DEMO_FOLDER, DEMO_INFRA, ...DEMO_ALARM_DENYLIST];
+    const files = CONTROL_ROOM_SCOPE.flatMap((rel) => sourceFiles(path.join(servicesDir, rel)));
+    expect(files.length).toBeGreaterThan(0);
+    const hits = files.flatMap((f) => {
+      const text = readFileSync(f, "utf8");
+      return banned.filter((name) => text.includes(name)).map((name) => `${path.relative(servicesDir, f)}: ${name}`);
+    });
+    expect(hits).toEqual([]);
+  });
+});
+
 describe.skipIf(!enabled)("repo independence (Requirements 16.5, 16.6)", () => {
   it(
     "installs, tests and builds services/ after the demo folders are deleted",

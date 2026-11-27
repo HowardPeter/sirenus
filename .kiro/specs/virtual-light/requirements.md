@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Module M7, virtual light. The Virtual_Light is the beacon on screen: the same six display states, colours and blink patterns as the beacon in `.kiro/specs/beacon-firmware/design.md` ("Patterns"). It opens in its own small window so a judge can put it next to the Control_Room, the way the real beacon sits on a desk. Input is `docs/briefs/m7-virtual-light.md`. This spec owns drawing the light, the Light_Window, the Light_Channel and the opening of the window. `control-room-ui` keeps computing the display state, sending it on the Light_Channel, and the small inline light in Overview (13.2) and Incident (14.2). The "Mở đèn ảo" button and the blocked-popup notice are `control-room-ui` screens; their behaviour is defined here. Requirement 17 of `control-room-ui` moves here; the moved items are marked "(moved from control-room-ui 17.x)".
+Module M7, virtual light. The Virtual_Light is the beacon on screen: the same six display states, colours and blink patterns as the beacon in `.kiro/specs/beacon-firmware/design.md` ("Patterns"). It opens in its own small window so a judge can put it next to the Control_Room, the way the real beacon sits on a desk. Input is `docs/briefs/m7-virtual-light.md`. This spec owns drawing the light, the Light_Window, the Light_Channel and the opening of the window. `control-room-ui` keeps computing the display state, sending it on the Light_Channel, and the small inline light in Overview (13.2) and Incident (14.2). The "Open virtual light" button and the blocked-popup notice are `control-room-ui` screens; their behaviour is defined here. Requirement 17 of `control-room-ui` moves here; the moved items are marked "(moved from control-room-ui 17.x)".
 
 No backend, route or Terraform, and no new field in the incident event (`contracts/incident-event/v0`) or in a Timeline_Event. Out of scope: the virtual phone and judge mode (P5), MQTT in the browser, sound, vibration, notifications, a mobile layout, more than one Light_Window, a light per incident in the Light_Window.
 
@@ -53,13 +53,13 @@ No backend, route or Terraform, and no new field in the incident event (`contrac
 
 #### Acceptance Criteria
 
-1. THE Control_Room header SHALL show a button "Mở đèn ảo".
-2. WHEN the Operator_User clicks "Mở đèn ảo", THE Web_App SHALL open the Light_Window as a small popup window and not as a tab.
-3. WHEN the Operator_User clicks "Mở đèn ảo", THE Web_App SHALL bring the Light_Window to the front, whether it is new or already open.
+1. THE Control_Room SHALL show a button "Open virtual light" (shell rules in `control-room-ux` 1.5 to 1.7).
+2. WHEN the Operator_User clicks "Open virtual light", THE Web_App SHALL open the Light_Window as a small popup window and not as a tab.
+3. WHEN the Operator_User clicks "Open virtual light", THE Web_App SHALL bring the Light_Window to the front, whether it is new or already open.
 4. WHEN the Light_Window loads, THE Light_Window SHALL bring itself to the front.
-5. WHEN the Operator_User clicks "Mở đèn ảo" while a Light_Window is open, THE Web_App SHALL reuse that window and open no second one.
+5. WHEN the Operator_User clicks "Open virtual light" while a Light_Window is open, THE Web_App SHALL reuse that window and open no second one.
 6. WHEN the Light_Window opens, THE Web_App SHALL leave its position to the browser.
-7. WHEN the Light_Window is opened, THE Web_App SHALL show the notice "Đèn ảo đã mở trong cửa sổ riêng" for a few seconds.
+7. WHEN the Light_Window is opened, THE Web_App SHALL show the notice "Virtual light opened in its own window" for a few seconds.
 8. IF the browser blocks the popup, THEN THE Web_App SHALL show a notice with a link that opens the Light_Window, and the Control_Room SHALL keep working.
 
 ### Requirement 4: Light_Window page
@@ -69,7 +69,7 @@ No backend, route or Terraform, and no new field in the incident event (`contrac
 #### Acceptance Criteria
 
 1. THE Light_Window SHALL show the Virtual_Light filling most of the window.
-2. THE Light_Window SHALL show a one-line Vietnamese label of the Display_State, such as "Mức 2", "Mất kết nối" or "Chưa có dữ liệu".
+2. THE Light_Window SHALL show a one-line English label of the Display_State: "Level 2", "Offline" or "No data".
 3. THE Light_Window SHALL carry the same label in the window title.
 4. THE Light_Window SHALL show a full-screen button.
 5. WHILE no State_Message has arrived, THE Light_Window SHALL show no-data.

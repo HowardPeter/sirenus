@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "UI screenshots",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec task just finished. If it changed no file under web/src/ or web/index.html (check git diff), reply with one line 'no UI change' and stop. Otherwise follow the 'Visual check' section of .kiro/steering/ui.md: (1) run `scripts/ui-shots.sh` from the repo root (optionally with a filter such as `incident`), which writes web/screenshots/ and web/screenshots/README.md; (2) for every screen the task touched, read the screenshot and its paired wireframe docs/images/wireframes/<id>.png with its text file <id>.md (the README lists the pairs; the brief cited by the spec lists the corrections) and compare: layout, order, hierarchy, card surfaces, level colors at that level, readable text on every badge, button and nav item, English text, no repeated message, nothing unstyled, nothing cut off or overflowing at 390 px, the Ack button and countdown in the first screen at 390x844. Report in a short list what matches and what differs. If something differs, mark the task not done and fix it in web/ before finishing. Never write outside web/ and the spec's tasks.md."
+      },
+      "description": "After a spec task finishes, if it touched web/, run scripts/ui-shots.sh and compare the screenshots with the wireframes and .kiro/steering/ui.md.",
+      "enabled": true
+    }
+  ]
+}

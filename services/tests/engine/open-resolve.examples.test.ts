@@ -116,8 +116,11 @@ describe("open examples", () => {
       dedupKey: event.dedupKey,
       occurredAt: event.occurredAt,
       summary: event.summary,
+      source: event.source,
+      ...(event.details !== undefined && { details: event.details }),
+      listPk: "INCIDENT",
+      listSk: `${String(Date.parse(event.occurredAt)).padStart(16, "0")}#inc-1`,
     });
-    expect(table.get(incidentKey("inc-1"))).not.toHaveProperty("details");
     expect(timeline("inc-1")).toEqual([{ seq: 1, type: "opened" }]);
     expect(table.get(timelineEventKey("inc-1", 1))).toMatchObject({ sourceOccurredAt: event.occurredAt });
     expect(sfn.starts).toHaveLength(1);

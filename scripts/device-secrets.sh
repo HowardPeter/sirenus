@@ -5,7 +5,7 @@
 #
 # Reads the device cert and key from SSM with the caller's AWS credentials, the endpoint and the
 # thing name from infra/outputs/core.json, Wi-Fi from env or a prompt, and Amazon Root CA 1 from
-# scripts/certs/AmazonRootCA1.pem (public, pinned by fingerprint below).
+# ./certs/AmazonRootCA1.pem (public, pinned by fingerprint below).
 #
 # Never prints a secret value: on success it prints the output path only. It refuses to write to
 # a path inside the repo that git does not ignore.
@@ -15,7 +15,7 @@ set +x
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUTS="$ROOT/infra/outputs/core.json"
 OUT="$ROOT/firmware/include/secrets.h"
-CA_FILE="$ROOT/scripts/certs/AmazonRootCA1.pem"
+CA_FILE="$ROOT/certs/AmazonRootCA1.pem"
 # SHA-256 fingerprint of Amazon Root CA 1 (DER), as published by Amazon Trust Services.
 CA_SHA256="8E:CD:E6:88:4F:3D:87:B1:12:5B:A3:1A:C3:FC:B1:3D:70:16:DE:7F:57:CC:90:4F:E1:CB:97:C6:AE:98:19:6E"
 

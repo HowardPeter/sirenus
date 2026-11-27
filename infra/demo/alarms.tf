@@ -188,7 +188,12 @@ resource "aws_cloudwatch_composite_alarm" "checkout_page" {
   alarm_actions = local.alarm_actions
   ok_actions    = local.alarm_actions
 
-  tags = { Name = local.page_alarm_name }
+  # sirenus:logs (M7): the core's web-context searches log groups with this prefix (checkout, catalog
+  # and loadgen Lambdas). It is how a client declares its logs; the core does not know this stack.
+  tags = {
+    Name           = local.page_alarm_name
+    "sirenus:logs" = "/aws/lambda/${local.name_prefix}-"
+  }
 
   lifecycle {
     precondition {

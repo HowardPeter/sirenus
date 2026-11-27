@@ -1,0 +1,29 @@
+{
+  "incidentId": "inc-1",
+  "fetchedAt": 1795169100000,
+  "window": {
+    "start": "2026-11-20T09:45:00.000Z",
+    "end": "2026-11-20T10:05:00.000Z"
+  },
+  "cloudtrail": {
+    "status": "ok",
+    "events": [
+      {
+        "time": "2026-11-20T10:03:00.000Z",
+        "eventName": "UpdateFunctionConfiguration",
+        "eventSource": "lambda.amazonaws.com",
+        "resources": [
+          "shop-checkout"
+        ],
+        "actor": "deploy-role"
+      },
+      {
+        "time": "",
+        "eventName": "PutParameter",
+        "eventSource": "ssm.amazonaws.com",
+        "resources": [],
+        "actor": "admin"
+      }
+    ]
+  }
+}

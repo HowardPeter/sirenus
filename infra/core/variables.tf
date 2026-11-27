@@ -125,3 +125,57 @@ variable "alarm_email" {
     error_message = "alarm_email must be null or an email address."
   }
 }
+
+# --- M6 Beacon -----------------------------------------------------------------------
+
+variable "beacon_devices" {
+  description = "Registered light devices: one IoT thing + certificate per name (thing name = <prefix>-<name>), e.g. [\"beacon-1\", \"sim-1\"]. Empty = no device; the core still deploys and works."
+  type        = set(string)
+  default     = ["sim-1"]
+
+  validation {
+    condition     = alltrue([for d in var.beacon_devices : can(regex("^[a-zA-Z0-9_-]{1,64}$", d))])
+    error_message = "Each beacon_devices name must match ^[a-zA-Z0-9_-]{1,64}$."
+  }
+}
+
+# --- M7 Control room -----------------------------------------------------------------
+
+variable "web_dev_origin" {
+  description = "Extra Cognito callback URL and CORS origin for `vite dev` (scheme://host[:port], no trailing slash). Empty string disables it."
+  type        = string
+  default     = "http://localhost:5173"
+
+  validation {
+    condition     = var.web_dev_origin == "" || can(regex("^(https://[^/\\s]+|http://localhost(:[0-9]+)?)$", var.web_dev_origin))
+    error_message = "web_dev_origin must be \"\", an https origin or http://localhost[:port], without a trailing slash."
+  }
+}
+
+variable "context_window_minutes" {
+  description = "web-context: how many minutes before occurredAt the log and CloudTrail window starts."
+  type        = number
+  default     = 15
+
+  validation {
+    condition     = var.context_window_minutes > 0 && floor(var.context_window_minutes) == var.context_window_minutes
+    error_message = "context_window_minutes must be a positive whole number."
+  }
+}
+
+variable "cognito_domain_prefix" {
+  description = "Cognito managed login domain prefix, unique in the region across all accounts. Empty = <name_prefix>-<account id>."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.cognito_domain_prefix == "" || can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", var.cognito_domain_prefix))
+    error_message = "cognito_domain_prefix must be 1 to 63 lowercase letters, digits or hyphens, not starting or ending with a hyphen."
+  }
+}
+
+variable "manage_api_gateway_account" {
+  description = "Create the CloudWatch role and set it in the API Gateway account settings (one per account and region), which WebSocket access logs need. Set false if the account already has a role there: applying would replace it, and destroying would clear it."
+  type        = bool
+  default     = true
+}
