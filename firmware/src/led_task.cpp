@@ -4,12 +4,17 @@
 #include "led_task.h"
 
 #include <Arduino.h>
-#include <FastLED.h>
 
 #include <atomic>
 
 #include "hardware.h"
+#include "light_driver.h"
 #include "pattern.h"
+
+#ifdef BEACON_BUZZER
+#include "buzzer.h"
+#include "buzzer_pattern.h"
+#endif
 
 #ifndef ARDUINO_RUNNING_CORE
 #ifdef CONFIG_ARDUINO_RUNNING_CORE
@@ -28,21 +33,13 @@ constexpr uint32_t kTaskStackBytes = 4096;
 // The only state shared with the network code: one writer, one reader.
 std::atomic<uint8_t> g_state{static_cast<uint8_t>(beacon::DisplayState::Offline)};
 
-CRGB g_leds[hw::kLedCount];
-
-void render(const beacon::Frame& frame) {
-  // Colour is full scale; intensity already carries the brightness cap (3.5).
-  const CRGB pixel(scale8(frame.colour.r, frame.intensity),
-                   scale8(frame.colour.g, frame.intensity),
-                   scale8(frame.colour.b, frame.intensity));
-  fill_solid(g_leds, hw::kLedCount, pixel);
-  FastLED.show();
-}
-
 void ledTask(void*) {
   uint8_t current = g_state.load();
   uint32_t stateStartMs = millis();  // restarted on every state change (3.7)
   TickType_t lastWake = xTaskGetTickCount();
+#ifdef BEACON_BUZZER
+  bool buzzerState = false;  // buzzer::start() left the pin at the off level
+#endif
 
   for (;;) {
     const uint8_t latest = g_state.load();
@@ -51,8 +48,16 @@ void ledTask(void*) {
       current = latest;
       stateStartMs = now;
     }
-    render(beacon::patternFor(static_cast<beacon::DisplayState>(current),
-                              now - stateStartMs));
+    light::show(beacon::patternFor(static_cast<beacon::DisplayState>(current),
+                                   now - stateStartMs));
+#ifdef BEACON_BUZZER
+    const bool wantBuzzer =
+        beacon::buzzerOn(static_cast<beacon::DisplayState>(current), now - stateStartMs);
+    if (wantBuzzer != buzzerState) {
+      buzzerState = wantBuzzer;
+      buzzer::set(wantBuzzer);
+    }
+#endif
     vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(hw::kFrameIntervalMs));
   }
 }
@@ -60,11 +65,10 @@ void ledTask(void*) {
 }  // namespace
 
 void start() {
-  FastLED.addLeds<WS2812B, hw::kLedDataPin, GRB>(g_leds, hw::kLedCount);
-  // Runtime guard on the strip's total draw (6.3).
-  FastLED.setMaxPowerInVoltsAndMilliamps(hw::kPowerLimitVolts, hw::kPowerLimitMilliamps);
-  FastLED.setBrightness(255);  // the cap is applied inside patternFor
-  render(beacon::patternFor(beacon::DisplayState::Offline, 0));
+#ifdef BEACON_BUZZER
+  buzzer::start();  // first: silent before the light attaches its pins (3.4)
+#endif
+  light::start();
   xTaskCreatePinnedToCore(ledTask, "led", kTaskStackBytes, nullptr, kTaskPriority, nullptr,
                           ARDUINO_RUNNING_CORE);
 }
