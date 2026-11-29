@@ -2,7 +2,7 @@ name: Keep Alive Supabase (demo-harness)
 
 on:
   schedule:
-    - cron: "0 18 * * 2,5" # UTC
+    - cron: "17 18 * * 2,5" # UTC
   workflow_dispatch:
 
 jobs:
@@ -12,6 +12,6 @@ jobs:
     steps:
       - name: Ping Supabase
         run: |
-          curl -sS \
+          curl -fsS -X POST \
             -H "apikey: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}" \
             "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/keep_alive"

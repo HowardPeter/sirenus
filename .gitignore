@@ -16,4 +16,5 @@ outputs
 docs
 certs
 web/public/config.json
+web/public/drill.json
 web/screenshots
