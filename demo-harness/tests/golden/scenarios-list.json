@@ -1,0 +1,34 @@
+{
+  "scenarios": [
+    {
+      "id": "the-regex",
+      "order": 1,
+      "title": "The Regex",
+      "postmortem": {
+        "company": "Cloudflare",
+        "date": "2019-07-02",
+        "url": "https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019"
+      },
+      "breaks": "Checkout starts failing with 5xx all at once.",
+      "story": "In July 2019 a single new firewall rule went out to every server at once. One pattern in it made every processor on the network spin at full load, and for 27 minutes sites behind it answered with errors. A small change, shipped everywhere at the same moment.",
+      "intro": "July second, twenty nineteen. One new rule, one line of pattern matching, pushed to every server at once. Every processor on the network went to one hundred percent. For twenty-seven minutes, the sites behind it answered with errors. Tonight, it is your checkout.",
+      "maxDurationSeconds": 300,
+      "kind": "fis"
+    },
+    {
+      "id": "the-slow-morning",
+      "order": 2,
+      "title": "The Slow Morning",
+      "postmortem": {
+        "company": "Slack",
+        "date": "2021-01-04",
+        "url": "https://slack.engineering/slacks-outage-on-january-4th-2021/"
+      },
+      "breaks": "Checkout slows down to well over a second per request.",
+      "story": "On the first working day of 2021, traffic came back all at once and part of the cloud network in the middle could not scale fast enough. First requests got slow, then they failed, and the app was down for everyone. Elastic does not mean instant.",
+      "intro": "January fourth, twenty twenty-one. The first morning back after the holidays. Everyone logged in at once, and something in the middle of the network could not keep up. First it was slow. Then it was gone. Your checkout is slowing down.",
+      "maxDurationSeconds": 300,
+      "kind": "fis"
+    }
+  ]
+}

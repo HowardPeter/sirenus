@@ -15,13 +15,16 @@ locals {
     catalog = {
       reserved_concurrency = var.catalog_reserved_concurrency
       env                  = local.common_env
+      layers               = []
     }
     checkout = {
       reserved_concurrency = var.checkout_reserved_concurrency
+      # M8: FIS Lambda extension, only on checkout (never catalog or loadgen).
+      layers = local.checkout_fis == null ? [] : [local.checkout_fis.layer_arn]
       env = merge(local.common_env, {
         FAULT_FLAG_PARAM = aws_ssm_parameter.checkout_fault_flag.name
         SUPABASE_DB_HOST = var.supabase_db_host
-      })
+      }, try(local.checkout_fis.env, {})) # M8: FIS extension env (drill.tf), {} when the drill is off.
     }
   }
 }

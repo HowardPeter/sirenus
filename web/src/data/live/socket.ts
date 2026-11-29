@@ -20,7 +20,21 @@ export interface SocketLike {
   onmessage: ((message: { data: unknown }) => void) | null;
   onclose: (() => void) | null;
   onerror: (() => void) | null;
+  send(data: string): void;
   close(): void;
+}
+/** Keep-alive: ping the server this often once connected, and drop the socket if no pong follows in time. */
+export const PING_INTERVAL_MS = 30_000;
+export const PONG_TIMEOUT_MS = 10_000;
+const PING_MESSAGE = JSON.stringify({ action: "ping" });
+
+function isPong(data: unknown): boolean {
+  if (typeof data !== "string") return false;
+  try {
+    return (JSON.parse(data) as { type?: unknown } | null)?.type === "pong";
+  } catch {
+    return false;
+  }
 }
 
 export interface SocketClientOptions {
@@ -57,8 +71,17 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   let attempt = 0;
   let socket: SocketLike | undefined;
   let timer: unknown;
+  let pingTimer: unknown;
+  let pongTimer: unknown;
   // Guards against a stale socket or token lookup acting after stop or a newer connect.
   let generation = 0;
+
+  function clearKeepAlive(): void {
+    if (pingTimer !== undefined) clearTimer(pingTimer);
+    if (pongTimer !== undefined) clearTimer(pongTimer);
+    pingTimer = undefined;
+    pongTimer = undefined;
+  }
 
   function scheduleReconnect(): void {
     if (!running) return;
@@ -99,9 +122,15 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       attempt = 0;
       options.onStatus("connected");
       options.onConnected();
+      schedulePing();
     };
     current.onmessage = (message) => {
       if (mine !== generation) return;
+      if (isPong(message.data)) {
+        if (pongTimer !== undefined) clearTimer(pongTimer);
+        pongTimer = undefined;
+        return;
+      }
       const event = parseMessage(message.data);
       if (event !== undefined) options.onEvent(event);
     };
@@ -109,9 +138,34 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
     const end = () => {
       if (ended || mine !== generation) return;
       ended = true;
+      clearKeepAlive();
       socket = undefined;
       scheduleReconnect();
     };
+    // A dead socket never fires onclose, so close it ourselves and take the normal end path.
+    const dropDead = () => {
+      if (ended || mine !== generation) return;
+      current.onopen = current.onmessage = current.onclose = current.onerror = null;
+      try {
+        current.close();
+      } catch {
+        /* ignore */
+      }
+      end();
+    };
+    function schedulePing(): void {
+      pingTimer = setTimer(() => {
+        if (ended || mine !== generation) return;
+        try {
+          current.send(PING_MESSAGE);
+        } catch {
+          dropDead();
+          return;
+        }
+        pongTimer = setTimer(dropDead, PONG_TIMEOUT_MS);
+        schedulePing();
+      }, PING_INTERVAL_MS);
+    }
     current.onclose = end;
     current.onerror = end;
   }
@@ -128,6 +182,7 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       generation += 1;
       if (timer !== undefined) clearTimer(timer);
       timer = undefined;
+      clearKeepAlive();
       const current = socket;
       socket = undefined;
       if (current !== undefined) {

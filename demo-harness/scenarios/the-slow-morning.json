@@ -1,0 +1,29 @@
+{
+  "id": "the-slow-morning",
+  "order": 2,
+  "title": "The Slow Morning",
+  "postmortem": {
+    "company": "Slack",
+    "date": "2021-01-04",
+    "url": "https://slack.engineering/slacks-outage-on-january-4th-2021/"
+  },
+  "breaks": "Checkout slows down to well over a second per request.",
+  "story": "On the first working day of 2021, traffic came back all at once and part of the cloud network in the middle could not scale fast enough. First requests got slow, then they failed, and the app was down for everyone. Elastic does not mean instant.",
+  "intro": "January fourth, twenty twenty-one. The first morning back after the holidays. Everyone logged in at once, and something in the middle of the network could not keep up. First it was slow. Then it was gone. Your checkout is slowing down.",
+  "maxDurationSeconds": 300,
+  "pageAlarm": "latency",
+  "fault": {
+    "kind": "fis",
+    "actions": [
+      {
+        "name": "slow",
+        "action": "aws:lambda:invocation-add-delay",
+        "duration": "PT5M",
+        "parameters": {
+          "invocationPercentage": "100",
+          "startupDelayMilliseconds": "1500"
+        }
+      }
+    ]
+  }
+}

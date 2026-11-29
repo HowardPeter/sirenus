@@ -21,6 +21,7 @@ import {
   type StoreEffect,
 } from "../../state/incident-store";
 import { serverOffsetMs } from "../../state/countdown";
+import { useResync } from "../../state/resync";
 
 export interface IncidentMeta {
   readonly summary: string;
@@ -108,13 +109,22 @@ export function useOverviewData(): OverviewData {
     [source, commit, noteMeta, noteServerTime],
   );
 
-  const loadOpenList = useCallback(async (): Promise<boolean> => {
+  /** `sequential` (resync): one incident read at a time, to keep Lambda concurrency low. */
+  const loadOpenList = useCallback(async (sequential = false): Promise<boolean> => {
     const r = await source.listIncidents({ status: "open", limit: OPEN_LIMIT });
     if (!r.ok) return false;
     commit(mergeOpenList(storeRef.current, r.value.incidents.map(toStoreSummary)));
     noteMeta(r.value.incidents);
     noteServerTime(r.value.serverTime);
     if (alive.current) setIncomplete(r.value.incomplete === true);
+    if (sequential) {
+      let ok = true;
+      for (const i of r.value.incidents) {
+        if (!alive.current) return ok;
+        ok = (await loadIncident(i.incidentId)) && ok;
+      }
+      return ok;
+    }
     const results = await Promise.all(r.value.incidents.map((i) => loadIncident(i.incidentId)));
     return results.every(Boolean);
   }, [source, commit, noteMeta, noteServerTime, loadIncident]);
@@ -126,8 +136,10 @@ export function useOverviewData(): OverviewData {
     return true;
   }, [source]);
 
-  const loadAll = useCallback(async () => {
-    const [openOk, reviewOk] = await Promise.all([loadOpenList(), loadReview()]);
+  const loadAll = useCallback(async (sequential = false) => {
+    const [openOk, reviewOk] = sequential
+      ? [await loadOpenList(true), await loadReview()]
+      : await Promise.all([loadOpenList(), loadReview()]);
     if (!alive.current) return;
     setOpenFailed(!openOk);
     setReviewFailed(!reviewOk);
@@ -142,6 +154,7 @@ export function useOverviewData(): OverviewData {
     };
   }, [loadAll]);
 
+  useResync(() => loadAll(true));
   // Refetch on every (re)connect (10.3).
   useEffect(
     () =>

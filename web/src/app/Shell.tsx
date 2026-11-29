@@ -15,6 +15,9 @@ import type { Level } from "../light/display-state";
 import { useLightWindow } from "../light/ports";
 import type { SessionStatus } from "../auth/session";
 import { demoDialog, labels } from "../text/ui-text";
+import { DrillControl } from "./DrillControl";
+import { useOptionalDrillState } from "./drill-state";
+import { DrillNotice } from "./DrillNotice";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { usePath } from "./history";
 import {
@@ -74,6 +77,7 @@ function writeSeen(): void {
 export function Shell(props: ShellProps) {
   const source = useDataSource();
   const lightWindow = useLightWindow();
+  const drill = useOptionalDrillState(); // undefined without a provider: Drill_Off
   const path = usePath();
   const connection = useSyncExternalStore(
     (listener) => source.subscribeConnection(listener),
@@ -127,6 +131,7 @@ export function Shell(props: ShellProps) {
           statusText={props.statusText ?? ""}
           updatedAt={props.updatedAt}
           pageTitle={pageTitleOf(active)}
+          drillSlot={drill?.on ? <DrillControl isDemoUser={props.isDemoUser} /> : undefined}
           avatar={
             phone ? (
               <UserMenu
@@ -139,6 +144,9 @@ export function Shell(props: ShellProps) {
             ) : undefined
           }
         />
+
+        {/* Phone: the notice sits in flow under the Top_Bar so it never covers the drill chip (14.8). */}
+        {phone && drill?.on === true && <DrillNotice visible={drill.noticeVisible} onClose={drill.closeNotice} />}
 
         {popupBlocked && (
           <Alert role="alert" color="yellow" withCloseButton onClose={() => setPopupBlocked(false)}>
@@ -168,6 +176,9 @@ export function Shell(props: ShellProps) {
       </div>
 
       {mode === "phone" && <TabBar items={items} active={active} />}
+
+      {/* Shell slot, never inside a screen; only while Drill_On (3.1, 14.7). */}
+      {!phone && drill?.on === true && <DrillNotice visible={drill.noticeVisible} onClose={drill.closeNotice} />}
 
       <Modal
         opened={dialogOpen}

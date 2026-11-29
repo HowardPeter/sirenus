@@ -21,17 +21,22 @@ const jwt = (claims: Record<string, unknown>) => `${b64url({ alg: "none" })}.${b
 const ACCESS = jwt({ "cognito:groups": ["demo"], sub: "u1" });
 
 function fakeManager(initial: User | null) {
-  const handlers: { renewError: Array<(e: Error) => void> } = { renewError: [] };
+  const handlers: { renewError: Array<(e: Error) => void>; userLoaded: Array<(u: User) => void> } = {
+    renewError: [],
+    userLoaded: [],
+  };
   const um = {
     events: {
-      addUserLoaded: vi.fn(),
+      addUserLoaded: (h: (u: User) => void) => handlers.userLoaded.push(h),
       addSilentRenewError: (h: (e: Error) => void) => handlers.renewError.push(h),
       addUserSignedOut: vi.fn(),
     },
     getUser: vi.fn(async () => initial),
     removeUser: vi.fn(async () => {}),
+    startSilentRenew: vi.fn(),
     stopSilentRenew: vi.fn(),
     signinRedirect: vi.fn(async () => {}),
+    signinSilent: vi.fn(async () => null as User | null),
     signinCallback: vi.fn(),
   };
   return { um: um as unknown as UserManager, handlers };
@@ -306,14 +311,82 @@ describe("session: redirect and logout URIs (3.1)", () => {
     expect(url.origin + url.pathname).toBe("https://auth.example.test/logout");
     expect(url.searchParams.get("client_id")).toBe("client");
     expect(url.searchParams.get("logout_uri")).toBe(`${origin}/`);
-    expect(session.getState()).toEqual({ status: "signed_out", groups: [] });
+    expect(session.getState()).toEqual({ status: "signing_out", groups: [] });
     expect(session.getAccessToken()).toBeNull();
+    expect((um as unknown as { stopSilentRenew: () => void }).stopSilentRenew).toHaveBeenCalled();
   });
 
   it("a visit without a session on a guarded path ends signed out so the guard signs in", async () => {
     const { um } = fakeManager(null);
     const session = createSession(config, { location: loc("/review"), userManager: um });
     expect(await session.start()).toEqual({ status: "signed_out", groups: [] });
+  });
+});
+
+describe("session: signing_out is terminal", () => {
+  type Fake = ReturnType<typeof fakeManager>;
+  const raw = (f: Fake) => f.um as unknown as { signinRedirect: ReturnType<typeof vi.fn>; getUser: ReturnType<typeof vi.fn>; signinSilent: ReturnType<typeof vi.fn> };
+  const deferred = <T,>() => {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+
+  it("signIn() and start() after signOut() start no redirect; the only navigation is the logout URL", async () => {
+    const f = fakeManager(user());
+    const navigate = vi.fn();
+    const session = createSession(config, { location: loc("/incidents"), userManager: f.um, navigate });
+    await session.start();
+    await session.signOut();
+    await session.signIn();
+    await session.start();
+
+    expect(raw(f).signinRedirect).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(new URL(navigate.mock.calls[0]?.[0] as string).pathname).toBe("/logout");
+    expect(session.getState().status).toBe("signing_out");
+  });
+
+  it("a renew() whose signinSilent resolves after signOut() brings nothing back", async () => {
+    const f = fakeManager(user());
+    const silent = deferred<User | null>();
+    raw(f).signinSilent.mockReturnValue(silent.promise);
+    const session = createSession(config, { location: loc("/incidents"), userManager: f.um, navigate: () => {} });
+    await session.start();
+
+    const renewing = session.renew!();
+    await session.signOut();
+    silent.resolve(user(jwt({ "cognito:groups": ["demo"], sub: "late" })));
+
+    expect(await renewing).toBe(false);
+    expect(session.getState()).toEqual({ status: "signing_out", groups: [] });
+    expect(session.getAccessToken()).toBeNull();
+    expect(raw(f).signinRedirect).not.toHaveBeenCalled();
+  });
+
+  it("a late userLoaded event is ignored", async () => {
+    const f = fakeManager(user());
+    const session = createSession(config, { location: loc("/incidents"), userManager: f.um, navigate: () => {} });
+    await session.start();
+    await session.signOut();
+    f.handlers.userLoaded.forEach((h) => h(user()));
+
+    expect(session.getState().status).toBe("signing_out");
+    expect(session.getAccessToken()).toBeNull();
+  });
+
+  it("a start() still waiting on getUser cannot publish signed_out or signed_in after signOut()", async () => {
+    const f = fakeManager(null);
+    const pendingUser = deferred<User | null>();
+    raw(f).getUser.mockReturnValue(pendingUser.promise);
+    const session = createSession(config, { location: loc("/incidents"), userManager: f.um, navigate: () => {} });
+    const starting = session.start();
+    await session.signOut();
+    pendingUser.resolve(user());
+    await starting;
+
+    expect(session.getState().status).toBe("signing_out");
+    expect(session.getAccessToken()).toBeNull();
   });
 });
 

@@ -61,12 +61,12 @@ describe("Incident timeline with the incident golden (6.8)", () => {
 });
 
 describe("Incident details panel (2.11)", () => {
-  it("shows details from the incident golden, collapsed", async () => {
+  it("shows details from the incident golden, open (control-room-drill 17.2)", async () => {
     const { container } = renderIncident(golden("web-read-incident.json"));
     await screen.findByText(labels.details);
     const panel = container.querySelector("details");
     expect(panel).not.toBeNull();
-    expect(panel!.open).toBe(false);
+    expect(panel!.open).toBe(true);
     expect(panel!.textContent).toContain("burnRate");
     expect(panel!.textContent).toContain("14.4");
   });

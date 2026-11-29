@@ -309,6 +309,8 @@ export interface TopBarProps {
   readonly pageTitle: string;
   /** Phone only: avatar that opens the user menu. */
   readonly avatar?: ReactNode;
+  /** Drill_Control slot right after the link chip; the Shell fills it only when Drill_On (3.1). */
+  readonly drillSlot?: ReactNode;
 }
 
 export function TopBar(props: TopBarProps) {
@@ -331,6 +333,7 @@ export function TopBar(props: TopBarProps) {
           </Group>
           <Group gap="xs">
             <LinkChip connection={props.connection} />
+            {props.drillSlot}
             {props.avatar}
           </Group>
         </Group>
@@ -342,6 +345,7 @@ export function TopBar(props: TopBarProps) {
         <Group gap="xs">
           {updated}
           {!props.phone && <LinkChip connection={props.connection} />}
+          {!props.phone && props.drillSlot}
         </Group>
       </Group>
       {props.phone && (

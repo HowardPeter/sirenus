@@ -1,7 +1,8 @@
 // Screenshots the control room in fixture mode, one PNG per screen, scenario and
 // width, plus web/screenshots/README.md that pairs each PNG with its wireframe
 // (docs/images/wireframes/<id>.png). The pairs follow the "Map" of
-// docs/briefs/m7-control-room-ux.md. Lets Kiro do the visual check of
+// docs/briefs/m7-control-room-ux.md and, for drill rows, the design of
+// .kiro/specs/control-room-drill. Lets Kiro do the visual check of
 // .kiro/steering/ui.md without the chrome-devtools MCP.
 //
 // Usage: node app.mjs <chrome-executable> <base-url> <output-dir> [filter]
@@ -39,6 +40,37 @@ const MAP = [
   ['incident', '/incidents/unknown-id', 'incident-not-found', '2l', '2f'],
   ['review', '/review', 'review-many', '2e', '2s'],
   ['review', '/review', 'review-empty', '2o', '2s'],
+  // M8 drill controls (.kiro/specs/control-room-drill, design "Fixture mode"). Each
+  // drill Scenario opens its dialog or popover on load, so no click is needed.
+  // Not shot: `live-drill` (timed script, no fixed state), 3c (control variants)
+  // and 3d (level 3 + running drill): no single Scenario shows them; compare by hand.
+  ['drill', '/', 'drill-off', '2a', '3n'],
+  ['drill', '/', 'drill-idle', '3a', '3n'],
+  ['drill', '/', 'drill-dialog-real', '3e', '3o'],
+  ['drill', '/', 'drill-dialog-demo-user', '3e', '3o'],
+  ['drill', '/', 'drill-dialog-stub', '3f', '3o'],
+  ['drill', '/', 'drill-dialog-unknown-call', '3f', '3o'],
+  ['drill', '/', 'drill-dialog-loading', '3g', '3o'],
+  ['drill', '/', 'drill-dialog-error', '3h', '3o'],
+  ['drill', '/', 'drill-start-busy', '3i', '3o'],
+  ['drill', '/', 'drill-start-alarm-active', '3i', '3o'],
+  ['drill', '/', 'drill-daily-limit', '3i', '3o'],
+  ['drill', '/', 'drill-warming', '3j', '3p'],
+  ['drill', '/', 'drill-injecting', '3b, 3k', '3p'],
+  ['drill', '/', 'drill-recovering', '3l', '3p'],
+  ['drill', '/', 'drill-ending', '3m', '3p'],
+  ['drill', '/', 'drill-end-error', '3m', '3p'],
+  ['drill', '/', 'drill-status-stale', '3m', '3p'],
+  // Fix brief docs/briefs/m8-drill-fix.md part 3: no wireframe PNG, compare with the brief's sketch.
+  ['drill', '/', 'starting', 'fix 3.1', 'fix 3.1'],
+  ['drill', '/', 'fault-waiting', 'fix 3.1', 'fix 3.1'],
+  ['drill', '/', 'fault-unacked', 'fix 3.3', 'fix 3.3'],
+  ['drill', '/', 'fault-acked', 'fix 3.3', 'fix 3.3'],
+  ['drill', '/', 'ended-failed-denied', 'fix 3.2', 'fix 3.2'],
+  ['drill', '/', 'ended-ok', 'fix 3.2', 'fix 3.2'],
+  ['drill', '/', 'ended-old', '3a', '3n'],
+  ['incident', '/incidents', 'ended-failed-denied', '2n', '2f'],
+  ['incident', '/incidents', 'incident-long-context', 'fix 3.4', 'fix 3.4'],
 ];
 const WIDTHS = [
   [1440, 900],
@@ -73,12 +105,26 @@ try {
   await browser.close();
 }
 
-if (!filter) {
+// The README always lists every MAP shot whose PNG is on disk, so a filtered run
+// (e.g. `drill`) adds its pairs without dropping the others.
+const present = new Set(await readdir(outDir));
+const pairs = [];
+for (const [screen, , scenario, wideIds, phoneIds] of MAP) {
+  for (const [width] of WIDTHS) {
+    const name = `${screen}-${scenario}-${width}`;
+    if (present.has(`${name}.png`)) pairs.push([name, width === 1440 ? wideIds : phoneIds]);
+  }
+}
+{
   const wf = (ids) =>
     ids
       .split(/[,+]/)
       .map((s) => s.trim())
-      .map((id) => `[${id}](../../docs/images/wireframes/${id}.png)`)
+      .map((id) =>
+        id.startsWith('fix ')
+          ? `[m8-drill-fix ${id.slice(4)} sketch](../../docs/briefs/m8-drill-fix.md)`
+          : `[${id}](../../docs/images/wireframes/${id}.png)`,
+      )
       .join(' + ');
   const md = [
     '# Control room screenshots',
@@ -89,7 +135,7 @@ if (!filter) {
     '',
     '| Screenshot | Wireframe |',
     '| --- | --- |',
-    ...rows.map(([name, ids]) => `| [${name}](${name}.png) · [full](${name}-full.png) | ${wf(ids)} |`),
+    ...pairs.map(([name, ids]) => `| [${name}](${name}.png) · [full](${name}-full.png) | ${wf(ids)} |`),
     '',
   ].join('\n');
   await writeFile(join(outDir, 'README.md'), md);

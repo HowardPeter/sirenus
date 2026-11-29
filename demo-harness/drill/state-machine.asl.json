@@ -1,0 +1,216 @@
+{
+  "Comment": "Drill run: begin, Wait 3 s (the warm-up), then tick (Wait 3 s while recovering, else 10 s) until the worker reports phase done. Then settle every 15 s until the page alarm is back to OK or the cap is hit. Any task error goes to cleanup with the caught error name, then Fail.",
+  "StartAt": "Begin",
+  "States": {
+    "Begin": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${drill_worker_arn}",
+        "Payload": {
+          "op": "begin",
+          "runId.$": "$.runId"
+        }
+      },
+      "ResultSelector": {
+        "phase.$": "$.Payload.phase"
+      },
+      "ResultPath": "$.worker",
+      "TimeoutSeconds": 60,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Cleanup"
+        }
+      ],
+      "Next": "WaitFirst"
+    },
+    "WaitFirst": {
+      "Type": "Wait",
+      "Seconds": 3,
+      "Next": "Tick"
+    },
+    "WaitTick": {
+      "Type": "Wait",
+      "Seconds": 10,
+      "Next": "Tick"
+    },
+    "WaitShort": {
+      "Type": "Wait",
+      "Seconds": 3,
+      "Next": "Tick"
+    },
+    "WaitSettle": {
+      "Type": "Wait",
+      "Seconds": 15,
+      "Next": "Settle"
+    },
+    "Tick": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${drill_worker_arn}",
+        "Payload": {
+          "op": "tick",
+          "runId.$": "$.runId"
+        }
+      },
+      "ResultSelector": {
+        "phase.$": "$.Payload.phase"
+      },
+      "ResultPath": "$.worker",
+      "TimeoutSeconds": 60,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Cleanup"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Settle": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${drill_worker_arn}",
+        "Payload": {
+          "op": "settle",
+          "runId.$": "$.runId"
+        }
+      },
+      "ResultSelector": {
+        "phase.$": "$.Payload.phase",
+        "settled.$": "$.Payload.settled"
+      },
+      "ResultPath": "$.worker",
+      "TimeoutSeconds": 60,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Cleanup"
+        }
+      ],
+      "Next": "IsSettled"
+    },
+    "IsSettled": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.worker.settled",
+          "BooleanEquals": true,
+          "Next": "Finished"
+        }
+      ],
+      "Default": "WaitSettle"
+    },
+    "Route": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.worker.phase",
+          "StringEquals": "done",
+          "Next": "WaitSettle"
+        },
+        {
+          "Variable": "$.worker.phase",
+          "StringEquals": "recovering",
+          "Next": "WaitShort"
+        }
+      ],
+      "Default": "WaitTick"
+    },
+    "Finished": {
+      "Type": "Succeed"
+    },
+    "Cleanup": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${drill_worker_arn}",
+        "Payload": {
+          "op": "cleanup",
+          "runId.$": "$.runId",
+          "error.$": "$.error.Error"
+        }
+      },
+      "ResultPath": null,
+      "TimeoutSeconds": 120,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.cleanupError",
+          "Next": "RunFailed"
+        }
+      ],
+      "Next": "RunFailed"
+    },
+    "RunFailed": {
+      "Type": "Fail",
+      "Error": "DrillFailed",
+      "Cause": "A worker step failed; cleanup ran. See the run record."
+    }
+  }
+}

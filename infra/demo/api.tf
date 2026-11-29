@@ -33,10 +33,13 @@ resource "aws_apigatewayv2_route" "fn" {
   target    = "integrations/${aws_apigatewayv2_integration.fn[each.key].id}"
 }
 
+# Named under /aws/lambda/<prefix>- on purpose: that is the page alarms' sirenus:logs prefix, so the
+# Incident screen's error logs include these lines. A FIS invocation-error fault (The Regex) stops the
+# checkout handler from running, so the gateway's "FIS Injected Fault" line is the only error log.
 resource "aws_cloudwatch_log_group" "api_access" {
   #checkov:skip=CKV_AWS_158:Access logs hold no secrets; AWS-managed encryption is enough.
   #checkov:skip=CKV_AWS_338:Short retention keeps demo cost down.
-  name              = "/aws/apigateway/${local.name_prefix}-shop"
+  name              = "/aws/lambda/${local.name_prefix}-shop-access"
   retention_in_days = var.log_retention_days
 
   tags = { Name = "${local.name_prefix}-shop-access" }
@@ -57,13 +60,15 @@ resource "aws_apigatewayv2_stage" "default" {
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.api_access.arn
+    # No key may contain error/exception/fatal/timeout: the Incident screen's filter (case-insensitive)
+    # would then match every line, 200s included. Only the value of `integrationMessage` should match.
     format = jsonencode({
       requestId          = "$context.requestId"
       routeKey           = "$context.routeKey"
       status             = "$context.status"
       responseLatency    = "$context.responseLatency"
       integrationLatency = "$context.integrationLatency"
-      integrationError   = "$context.integrationErrorMessage"
+      integrationMessage = "$context.integrationErrorMessage"
     })
   }
 }

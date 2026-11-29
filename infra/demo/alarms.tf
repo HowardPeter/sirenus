@@ -1,8 +1,10 @@
 # CloudWatch alarms on POST /checkout only. GET /catalog is the control route and has none.
 # Needs detailed_metrics_enabled on the stage (api.tf) for the Method/Resource dimensions.
 #
-# Paging: only the composite "sirenus-page-demo-checkout" is a page (the core's EventBridge rule matches
-# the "sirenus-page-" prefix). Its children (burn short, burn long, latency p99) have no actions of their own.
+# Paging: only the two composites are pages (the core's EventBridge rule matches the "sirenus-page-" prefix):
+#   sirenus-page-demo-checkout-errors   = burn short AND burn long  (drill "The Regex")
+#   sirenus-page-demo-checkout-latency  = latency p99               (drill "The Slow Morning")
+# Their children (burn short, burn long, latency p99) have no actions of their own.
 # The 5xx-rate alarm is display-only: not in the composite, no actions.
 
 locals {
@@ -24,10 +26,26 @@ locals {
     long  = var.checkout_burn_long_window_seconds
   }
 
-  page_alarm_name = "${var.project_name}-page-${local.env}-checkout"
-
-  # Read aloud by Polly on the page call: plain words, no < or >, at most 140 characters (checked below).
-  page_alarm_description = "Checkout on the demo shop is failing or slow. Errors are burning the error budget fast, or checkout takes over ${var.checkout_latency_p99_threshold_ms} milliseconds."
+  # Two pages, one per failure mode, so each drill opens an incident with its own summary and alarm
+  # name (owner decision 2026-11-29, docs/briefs/m8-drill-fix-2.md). Keys are the scenario `pageAlarm`
+  # values in demo-harness/scenarios. Descriptions are read aloud by Polly on the page call: plain
+  # words, no < or >, at most 140 characters (checked below).
+  page_alarm_names = {
+    errors  = "${var.project_name}-page-${local.env}-checkout-errors"
+    latency = "${var.project_name}-page-${local.env}-checkout-latency"
+  }
+  page_alarms = {
+    errors = {
+      name        = local.page_alarm_names.errors
+      description = "Checkout on the demo shop is failing. Errors are burning the error budget over ${var.checkout_burn_rate_threshold} times faster than allowed."
+      rule        = "ALARM(\"${aws_cloudwatch_metric_alarm.checkout_burn["short"].alarm_name}\") AND ALARM(\"${aws_cloudwatch_metric_alarm.checkout_burn["long"].alarm_name}\")"
+    }
+    latency = {
+      name        = local.page_alarm_names.latency
+      description = "Checkout on the demo shop is slow. The slowest checkouts take over ${var.checkout_latency_p99_threshold_ms} milliseconds."
+      rule        = "ALARM(\"${aws_cloudwatch_metric_alarm.checkout_latency_p99.alarm_name}\")"
+    }
+  }
 }
 
 resource "aws_cloudwatch_metric_alarm" "checkout_5xx_rate" {
@@ -83,6 +101,15 @@ resource "aws_cloudwatch_metric_alarm" "checkout_5xx_rate" {
 #   - Metric math alarms take their period from each MetricStat; both metrics here use the same period W.
 #     Period x evaluation periods must stay <= 1 day (periods under 1 h), and periods must be multiples of 60.
 #   - API Gateway data comes in 1-minute buckets, so "minutes of bad data" moves in whole minutes.
+#   - The alarm is judged about 5 s after each minute, when the newest bucket is still only partly
+#     published. Each minute is judged once; a late bucket is never re-judged for that slot.
+#
+# Why Ws >= 2 min (incident 2026-11-29, drill runs 18:54 and 19:09, docs/briefs/m8-drill-fix-4.md):
+#   With Ws = 1 min the short window held only that partial bucket. When fewer than
+#   checkout_5xx_min_requests of its requests had landed, IF(mcount >= min) gave 0, so the short alarm
+#   stayed OK through minutes of 100% errors (seen: 20/20 bad, burn read as 0; 13/25 bad, read as 20).
+#   The 18:54 run paged only 1 min after its fault ended; the 19:09 run never paged. With Ws = 2 min the
+#   window always holds one complete bucket (20 requests, all bad), which clears both guards on its own.
 #
 # Math, defaults SLO 99% (budget 1%), burn threshold B = 14.4, short Ws = 2 min, long Wl = 6 min.
 #   burn(W) = (5xx / Count over W) / budget. Fault flag rate=1 makes every checkout a 500, so with steady
@@ -99,18 +126,20 @@ resource "aws_cloudwatch_metric_alarm" "checkout_5xx_rate" {
 #   Recover (composite is OK as soon as either child is OK; short resets first):
 #     short is OK when bad data in the last Ws minutes < B Ws / 100 = 0.29 min, i.e. once the last bad
 #     bucket (the one where the fault was switched off) has left the 2-minute window: <= 3 min after the
-#     switch, plus L -> OK about 3-4 min after the fault is off.
+#     switch, plus L -> OK about 3-4 min after the fault is off. (Ws = 1 min closed a minute sooner but
+#     missed pages, see above; back to 2 min by owner decision 2026-11-29.)
 #     The long window stays breaching for up to Wl (1 - B/100) = 5.1 min, but the AND no longer holds.
 #   This is the SRE "1 h / 5 min at 14.4x" page, squeezed to minutes for a live demo. The long window still
 #   does its job (needs most of a minute of sustained 100% errors, or ~15% errors for 6 minutes).
 #   Traffic volume cancels out of the ratio; it only has to clear the min-request guard
-#   (loadgen 20/min -> 40 requests in the short window, 120 in the long one).
+#   (loadgen 20/min -> 40 requests in the short window, 120 in the long one; at judging time the
+#   complete bucket alone brings 20 >= the default guard of 10).
 
 resource "aws_cloudwatch_metric_alarm" "checkout_burn" {
   for_each = local.checkout_burn_windows
 
   alarm_name        = "${local.name_prefix}-checkout-burn-${each.key}"
-  alarm_description = "POST /checkout error-budget burn rate over the last ${each.value / 60} min >= ${var.checkout_burn_rate_threshold}x (SLO ${var.checkout_slo_pct}%, only when >= ${var.checkout_5xx_min_requests} requests). Part of ${local.page_alarm_name}."
+  alarm_description = "POST /checkout error-budget burn rate over the last ${each.value / 60} min >= ${var.checkout_burn_rate_threshold}x (SLO ${var.checkout_slo_pct}%, only when >= ${var.checkout_5xx_min_requests} requests). Part of ${local.page_alarm_names.errors}."
 
   comparison_operator = "GreaterThanOrEqualToThreshold"
   threshold           = var.checkout_burn_rate_threshold
@@ -156,7 +185,7 @@ resource "aws_cloudwatch_metric_alarm" "checkout_burn" {
 
 resource "aws_cloudwatch_metric_alarm" "checkout_latency_p99" {
   alarm_name        = "${local.name_prefix}-checkout-latency-p99"
-  alarm_description = "POST /checkout p99 latency >= ${var.checkout_latency_p99_threshold_ms} ms. M1 warm baseline p99 145 ms; the threshold is ~7x that, so jitter never trips it and a latency fault of 1000-3000 ms does. Part of ${local.page_alarm_name}."
+  alarm_description = "POST /checkout p99 latency >= ${var.checkout_latency_p99_threshold_ms} ms. M1 warm baseline p99 145 ms; the threshold is ~7x that, so jitter never trips it and a latency fault of 1000-3000 ms does. Part of ${local.page_alarm_names.latency}."
 
   namespace          = "AWS/ApiGateway"
   metric_name        = "Latency"
@@ -177,13 +206,21 @@ resource "aws_cloudwatch_metric_alarm" "checkout_latency_p99" {
   tags = { Name = "${local.name_prefix}-checkout-latency-p99" }
 }
 
-# --- Page (composite) ------------------------------------------------------------------
+# --- Pages (composite) ----------------------------------------------------------------
+# One composite per failure mode. A composite (not the metric alarm itself) pages, so the children keep
+# no actions and the sirenus:logs tag sits on what the core reads.
+
+locals {
+  # { errors = { name, arn }, latency = { name, arn } }: drill env PAGE_ALARMS and outputs/demo.json.
+  page_alarm_outputs = { for k, a in aws_cloudwatch_composite_alarm.checkout_page : k => { name = a.alarm_name, arn = a.arn } }
+}
 
 resource "aws_cloudwatch_composite_alarm" "checkout_page" {
-  alarm_name        = local.page_alarm_name
-  alarm_description = local.page_alarm_description
+  for_each = local.page_alarms
 
-  alarm_rule = "(ALARM(\"${aws_cloudwatch_metric_alarm.checkout_burn["short"].alarm_name}\") AND ALARM(\"${aws_cloudwatch_metric_alarm.checkout_burn["long"].alarm_name}\")) OR ALARM(\"${aws_cloudwatch_metric_alarm.checkout_latency_p99.alarm_name}\")"
+  alarm_name        = each.value.name
+  alarm_description = each.value.description
+  alarm_rule        = each.value.rule
 
   alarm_actions = local.alarm_actions
   ok_actions    = local.alarm_actions
@@ -191,14 +228,14 @@ resource "aws_cloudwatch_composite_alarm" "checkout_page" {
   # sirenus:logs (M7): the core's web-context searches log groups with this prefix (checkout, catalog
   # and loadgen Lambdas). It is how a client declares its logs; the core does not know this stack.
   tags = {
-    Name           = local.page_alarm_name
+    Name           = each.value.name
     "sirenus:logs" = "/aws/lambda/${local.name_prefix}-"
   }
 
   lifecycle {
     precondition {
-      condition     = length(local.page_alarm_description) <= 140 && !strcontains(local.page_alarm_description, "<") && !strcontains(local.page_alarm_description, ">")
-      error_message = "The page alarm description is read aloud on the call: keep it <= 140 characters with no < or >."
+      condition     = length(each.value.description) <= 140 && !strcontains(each.value.description, "<") && !strcontains(each.value.description, ">")
+      error_message = "A page alarm description is read aloud on the call: keep it <= 140 characters with no < or >."
     }
   }
 }

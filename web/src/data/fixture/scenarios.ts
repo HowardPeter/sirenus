@@ -13,7 +13,18 @@ import listGolden from "../../../../services/tests/golden/web-read-list.json";
 import reviewEmptyGolden from "../../../../services/tests/golden/web-read-review-empty.json";
 import reviewGolden from "../../../../services/tests/golden/web-read-review.json";
 import type { ContextReply, DataResult, IncidentSummary, Review, ReviewItem, TimelineEvent } from "../data-source";
+import type { DrillInitialOpen } from "../../app/drill-state";
+import type { DrillRun, DrillSource } from "../drill-source";
+import type { DrillConfigState } from "../live/drill-config";
 import { decodeContext, decodeIncident, decodeList, decodeReview } from "../live/wire";
+import {
+  createFixtureDrillSource,
+  fixtureDrillRunsAt,
+  fixtureDrillScenarios,
+  fixtureStateIncidents,
+  fixtureStateRuns,
+  type DrillStateName,
+} from "./drill-fixture";
 import { createFixtureDataSource, type FixtureDataSource } from "./index";
 
 export const SCENARIOS = [
@@ -34,6 +45,35 @@ export const SCENARIOS = [
   "incident-not-found",
   "refresh-error",
   "live",
+  "drill-off",
+  "drill-idle",
+  "drill-dialog-real",
+  "drill-dialog-stub",
+  "drill-dialog-unknown-call",
+  "drill-dialog-demo-user",
+  "drill-dialog-loading",
+  "drill-dialog-error",
+  "drill-start-busy",
+  "drill-start-alarm-active",
+  "drill-daily-limit",
+  "drill-warming",
+  "drill-injecting",
+  "drill-recovering",
+  "drill-end-error",
+  "drill-status-stale",
+  "drill-ending",
+  "live-drill",
+  "starting",
+  "fault-waiting",
+  "fault-unacked",
+  "fault-acked",
+  "ended-failed-denied",
+  "ended-ok",
+  "ended-old",
+  "done-ended-settling",
+  "done-max-duration-settling",
+  "drill-dialog-settling",
+  "incident-long-context",
 ] as const;
 
 export type ScenarioName = (typeof SCENARIOS)[number];
@@ -57,8 +97,17 @@ export interface Scenario {
   readonly source: FixtureDataSource;
   /** Groups of the stub session; `demo` shows the Shared demo dialog. */
   readonly groups: readonly string[];
+  /** Drill discovery, source and open-on-load surface; absent for every Scenario but the drill ones (11.1). */
+  readonly drill: FixtureDrill;
   /** Starts the timed script, if the Scenario has one. Returns the function that stops it. */
   start(): () => void;
+}
+
+/** What the fixture entry hands to the app as `AppDeps.drill`. Every non-drill Scenario is Drill_Off. */
+export interface FixtureDrill {
+  readonly loadConfig: () => Promise<DrillConfigState>;
+  readonly createSource: () => DrillSource;
+  readonly initialOpen?: DrillInitialOpen;
 }
 
 type LightLevel = 0 | 1 | 2 | 3;
@@ -204,6 +253,34 @@ function closedTimelines(review: Review, now: number): Record<string, readonly T
   return out;
 }
 
+/** A long free-text reason, shown as received, to check wrapping and the height cap (11.14). */
+const LONG_REASON =
+  "Threshold Crossed: 2 out of the last 2 datapoints [14.2 (27/11/26 10:04:00), 12.9 (27/11/26 10:03:00)] were greater than the threshold (5.0) (minimum 1 datapoint for OK -> ALARM transition). The alarm was evaluated over two windows, and both breached at the same time, so the composite alarm moved to ALARM. " +
+  "The checkout function returned errors for most requests, the 99th percentile latency stayed above the limit for the whole period, and the database connection pool was close to its maximum for several minutes before the first error was logged. ".repeat(2);
+
+/** The ok context with 57 error log lines and 25 CloudTrail rows, on fixed steps (11.14). */
+function longContext(ctx: ContextBody, now: number): ContextBody {
+  const group = ctx.logs?.lines[0]?.group ?? "/aws/lambda/fixture-checkout";
+  const lines = Array.from({ length: 57 }, (_, i) => ({
+    at: new Date(now - 15_000 - i * 5_000).toISOString(),
+    message: `ERROR checkout failed: upstream timeout after 3000 ms (request ${i + 1})`,
+    group,
+  }));
+  const names = ["UpdateFunctionConfiguration", "PutParameter", "UpdateAlarm", "ModifyDBInstance", "PutRolePolicy"];
+  const events = Array.from({ length: 25 }, (_, i) => ({
+    at: new Date(now - 20_000 - i * 12_000).toISOString(),
+    eventName: names[i % names.length] ?? "UpdateFunctionConfiguration",
+    eventSource: "lambda.amazonaws.com",
+    resources: [`fixture-resource-${i + 1}`],
+    actor: i % 2 === 0 ? "Ada" : "deploy-role",
+  }));
+  return {
+    ...ctx,
+    logs: { status: "ok", lines },
+    cloudtrail: { status: "ok", events },
+  };
+}
+
 function plan(name: ScenarioName, now: number): Plan {
   const review = reviewAt(goldenReview, now);
   const closed = closedSummaries(review);
@@ -269,14 +346,144 @@ function plan(name: ScenarioName, now: number): Plan {
       const { b, t } = lost(name === "level3" ? 20_000 : 600_000);
       return { review, context: ctxOk, ...withOpen(b, t.events) };
     }
+    case "fault-unacked":
+    case "fault-acked":
+    case "ended-failed-denied": {
+      const found = fixtureStateIncidents(now)[name];
+      if (found === undefined) throw new Error(`no fixture incident for ${name}`);
+      return {
+        review,
+        context: ctxOk,
+        incidents: [found.summary, ...closed],
+        timelines: { [found.summary.incidentId]: found.timeline, ...closedLines },
+      };
+    }
+    case "incident-long-context": {
+      const { a, t } = waiting();
+      const open: IncidentSummary = {
+        ...a,
+        details: { ...a.details, reason: LONG_REASON },
+      };
+      return { review, context: longContext(ctxOk, now), ...withOpen(open, t.events) };
+    }
     case "review-many": {
       const many = reviewMany(review);
       return { ...quiet, review: many, incidents: closedSummaries(many), timelines: closedTimelines(many, now) };
     }
     case "demo-user":
+    case "drill-dialog-demo-user":
+    case "drill-dialog-loading":
+    case "drill-dialog-error":
       return { ...quiet, groups: ["demo"] };
     default:
       return quiet;
+  }
+}
+
+const DRILL_OFF: DrillConfigState = { status: "off" };
+const drillOn = (callMode: unknown = "real"): DrillConfigState => ({
+  status: "on",
+  drillApiUrl: "https://drill.fixture.invalid",
+  callMode,
+});
+
+/** The drill part of a Scenario: discovery result, scripted source, surface opened on load (design "Fixture mode"). */
+function drillPlan(name: ScenarioName, now: number, live: { run: DrillRun | undefined }): {
+  config: DrillConfigState;
+  source: DrillSource;
+  initialOpen?: DrillInitialOpen;
+} {
+  const runs = fixtureDrillRunsAt(now);
+  const on = (callMode?: unknown) => drillOn(callMode);
+  const dialog = (extra: Partial<DrillInitialOpen> = {}): DrillInitialOpen => ({ surface: "dialog", ...extra });
+  const popover = (extra: Partial<DrillInitialOpen> = {}): DrillInitialOpen => ({ surface: "popover", ...extra });
+  const refusal = (kind: "busy" | "alarm_active" | "daily_limit") => ({
+    config: on(),
+    source: createFixtureDrillSource({ start: { ok: false, error: { kind } } }),
+    initialOpen: dialog({ autoStart: true }),
+  });
+  const running = (run: DrillRun, extra: Parameters<typeof createFixtureDrillSource>[0] = {}) => ({
+    config: on(),
+    source: createFixtureDrillSource({ runs: [run], ...extra }),
+  });
+  switch (name) {
+    case "drill-idle":
+      return { config: on(), source: createFixtureDrillSource() };
+    case "drill-dialog-real":
+      return { config: on("real"), source: createFixtureDrillSource({ runs: [runs.doneSafety] }), initialOpen: dialog() };
+    case "drill-dialog-stub":
+      return { config: on("stub"), source: createFixtureDrillSource(), initialOpen: dialog() };
+    case "drill-dialog-unknown-call":
+      return { config: on("carrier-pigeon"), source: createFixtureDrillSource(), initialOpen: dialog() };
+    case "drill-dialog-demo-user":
+      return { config: on(), source: createFixtureDrillSource({ runs: [runs.doneSafety] }), initialOpen: dialog() };
+    case "drill-dialog-settling":
+      return {
+        config: on(),
+        source: createFixtureDrillSource({ runs: [fixtureStateRuns(now)["done-ended-settling"]] }),
+        initialOpen: dialog(),
+      };
+    case "drill-dialog-loading":
+      return { config: on(), source: createFixtureDrillSource({ scenarios: "loading" }), initialOpen: dialog() };
+    case "drill-dialog-error":
+      return { config: on(), source: createFixtureDrillSource({ scenarios: "error" }), initialOpen: dialog() };
+    case "drill-start-busy":
+      return refusal("busy");
+    case "drill-start-alarm-active":
+      return refusal("alarm_active");
+    case "drill-daily-limit":
+      return refusal("daily_limit");
+    case "drill-warming":
+      return { ...running(runs.warming), initialOpen: popover() };
+    case "drill-injecting":
+      return { ...running(runs.injecting), initialOpen: popover() };
+    case "drill-recovering":
+      return { ...running(runs.recovering), initialOpen: popover() };
+    case "drill-ending":
+      return { ...running(runs.ending), initialOpen: popover() };
+    case "drill-end-error":
+      return {
+        ...running(runs.injecting, { end: { ok: false, error: { kind: "server" } } }),
+        initialOpen: popover({ autoEnd: true }),
+      };
+    case "drill-status-stale": {
+      // The first read is good; the one the popover asks for next fails, so the stale line shows.
+      let reads = 0;
+      return {
+        ...running(runs.injecting, { runsError: () => ++reads > 1 }),
+        initialOpen: popover({ refreshOnce: true }),
+      };
+    }
+    case "starting":
+    case "fault-waiting":
+    case "fault-unacked":
+    case "fault-acked":
+    case "ended-failed-denied":
+    case "ended-ok":
+    case "ended-old":
+    case "done-ended-settling":
+    case "done-max-duration-settling": {
+      const stateRuns = fixtureStateRuns(now);
+      const run = stateRuns[name satisfies DrillStateName];
+      // Open on load (11.7, 11.9, 11.10): the other state Scenarios open nothing.
+      const surface = {
+        "fault-waiting": "notice",
+        "fault-acked": "popover",
+        "ended-failed-denied": "result",
+        "done-ended-settling": "result",
+        "done-max-duration-settling": "result",
+      } as const;
+      const open = surface[name as keyof typeof surface];
+      return { ...running(run), ...(open !== undefined && { initialOpen: { surface: open } }) };
+    }
+    case "live-drill":
+      live.run = runs.warming;
+      return {
+        config: on(),
+        source: createFixtureDrillSource({ runs: () => (live.run === undefined ? [] : [live.run]) }),
+      };
+    default:
+      return { config: DRILL_OFF, source: createFixtureDrillSource() };
   }
 }
 
@@ -306,6 +513,14 @@ export function createScenario(rawName: string | null | undefined, options: Scen
     },
   };
 
+  const liveRun: { run: DrillRun | undefined } = { run: undefined };
+  const dp = drillPlan(name, now, liveRun);
+  const drill: FixtureDrill = {
+    loadConfig: async () => dp.config,
+    createSource: () => dp.source,
+    ...(dp.initialOpen !== undefined && { initialOpen: dp.initialOpen }),
+  };
+
   const start = (): (() => void) => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (steps: number, run: () => void) => void timers.push(setTimeout(run, steps * stepMs));
@@ -317,11 +532,12 @@ export function createScenario(rawName: string | null | undefined, options: Scen
       });
       at(2, () => source.setConnection("connected"));
     }
-    if (name === "live") runLive(source, p, at);
+    if (name === "live" || name === "live-drill") runLive(source, p, at);
+    if (name === "live-drill") runLiveDrill(liveRun, now, at);
     return () => timers.forEach(clearTimeout);
   };
 
-  return { name, source, groups: p.groups ?? [], start };
+  return { name, source, groups: p.groups ?? [], drill, start };
 }
 
 /** open, light 2, call tier 1, escalate, call tier 2, ack, close: one step each (12.4). */
@@ -352,4 +568,16 @@ function runLive(source: FixtureDataSource, p: Plan, at: (steps: number, run: ()
   at(5, () => push({ type: "call_requested", ...TIER2 }));
   at(6, () => push({ type: "acked", ...TIER2, channel: "phone" }));
   at(7, () => push({ type: "closed", sourceOccurredAt: new Date().toISOString() }, { status: "closed", lightLevel: 0 }));
+}
+
+/**
+ * Moves the Run with the `live` script, on the same fixed steps: warming at 1, injecting at 1 (the
+ * fault is on when the incident opens), recovering at 7 just before `closed`, done at 9. The
+ * `opened` and `closed` events reach the drill state through the same event stream (11.3).
+ */
+function runLiveDrill(live: { run: DrillRun | undefined }, now: number, at: (steps: number, run: () => void) => void): void {
+  const runs = fixtureDrillRunsAt(now);
+  at(0.5, () => void (live.run = runs.injecting));
+  at(6.5, () => void (live.run = runs.recovering));
+  at(9, () => void (live.run = runs.doneEnded));
 }

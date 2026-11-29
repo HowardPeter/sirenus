@@ -1,0 +1,14 @@
+{
+  "runId": "run-1",
+  "scenarioId": "the-regex",
+  "phase": "injecting",
+  "endReason": null,
+  "phaseStartedAt": {
+    "warming": "2026-11-20T10:00:00.000Z",
+    "injecting": "2026-11-20T10:00:03.000Z"
+  },
+  "endRequested": null,
+  "latestFaultEnd": "2026-11-20T10:05:03.000Z",
+  "pageAlarmArn": "arn:aws:cloudwatch:us-east-1:000000000000:alarm:fake-page-alarm",
+  "settling": false
+}
