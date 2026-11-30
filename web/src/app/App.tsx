@@ -173,7 +173,7 @@ export function App(props: { deps: AppDeps }) {
     );
   }
   return (
-    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
+    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="dark">
       {body}
     </MantineProvider>
   );

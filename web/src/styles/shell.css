@@ -432,7 +432,7 @@
   border-radius: 50%;
 }
 .cr-notice {
-  background: color-mix(in srgb, var(--alert-color) 7%, white);
+  background: color-mix(in srgb, var(--alert-color) 12%, var(--surface));
 }
 
 /* Incident screen: long content scrolls inside capped boxes, never the page (control-room-drill 17.3 to 17.5). */

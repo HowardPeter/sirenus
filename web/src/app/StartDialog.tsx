@@ -191,7 +191,7 @@ export function StartDialog({ opened, onClose, isDemoUser = false }: StartDialog
           </Alert>
         )}
         {/* Narrow: the refusal alert and the buttons stay at the foot of the visible dialog while the rest scrolls. */}
-        <Stack gap="sm" {...(narrow ? { pos: "sticky" as const, bottom: 0, bg: "white", py: "xs" } : {})}>
+        <Stack gap="sm" {...(narrow ? { pos: "sticky" as const, bottom: 0, bg: "var(--surface)", py: "xs" } : {})}>
         {alertText !== undefined && (
           <Alert {...drillAlertProps} color="red" data-refusal="" p="xs" data-testid="drill-start-alert">
             {alertText}
