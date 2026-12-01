@@ -16,6 +16,7 @@ export type SessionStatus =
   | "loading" // callback or first check in progress
   | "signed_out" // no session; the guard sends the visitor to sign in
   | "signed_in"
+  | "signing_out" // tokens removed, leaving for hosted logout; terminal, the guard never signs in
   | "renewal_failed" // 1.7: keep screen and data, notice shown, sign-in on user choice
   | "sign_in_failed"; // callback failed (2.18): standalone notice, sign-in only on the user's click
 
@@ -32,6 +33,11 @@ export interface Session {
   /** Access token for API calls; null when signed out. Kept after a failed renewal. */
   getAccessToken(): string | null;
   isDemoUser(): boolean;
+  /**
+   * Renews the access token now with the refresh token (1.3). True when a new token is available
+   * through `getAccessToken`. On failure the status becomes `renewal_failed` (1.7) and it returns false.
+   */
+  renew?(): Promise<boolean>;
   /** Read-only name for the user menu: ID token `name`, else `email`, else "Signed in". Never a token. */
   getDisplayName(): string;
   /** Redirects to Cognito sign-in. Called by the guard or by the user's choice. */
@@ -91,7 +97,7 @@ export type GuardDecision = "render" | "wait" | "sign_in" | "sign_in_required";
  */
 export function guardDecision(path: string, status: SessionStatus): GuardDecision {
   if (UNGUARDED_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return "render";
-  if (status === "loading") return "wait";
+  if (status === "loading" || status === "signing_out") return "wait";
   if (status === "signed_out") return "sign_in";
   if (status === "sign_in_failed") return "sign_in_required";
   return "render";
@@ -137,12 +143,17 @@ export function createSession(config: WebConfig, options: SessionOptions = {}): 
   let user: User | null = null;
   const listeners = new Set<(s: SessionState) => void>();
 
+  // `signing_out` is terminal: once set, no status, user or sign-in redirect may follow.
+  const leaving = () => state.status === "signing_out";
+
   const publish = (next: SessionState) => {
+    if (leaving()) return;
     state = next;
     for (const l of [...listeners]) l(state);
   };
 
   const accept = (u: User) => {
+    if (leaving()) return;
     user = u;
     publish({ status: "signed_in", groups: readGroups(u.access_token) });
   };
@@ -150,6 +161,7 @@ export function createSession(config: WebConfig, options: SessionOptions = {}): 
   // While the callback runs, `start()` publishes after the URL is replaced (2.6, 2.7).
   let exchanging = false;
   um.events.addUserLoaded((u) => {
+    if (leaving()) return;
     if (exchanging) user = u;
     else accept(u);
   });
@@ -162,6 +174,7 @@ export function createSession(config: WebConfig, options: SessionOptions = {}): 
   });
 
   const signIn = async (returnTo?: string) => {
+    if (leaving()) return; // signinRedirect bypasses publish, so guard it here
     // Never return to the callback URL itself (2.7).
     const target = returnTo ?? (loc.pathname === CALLBACK_PATH ? "/" : `${loc.pathname}${loc.search}`);
     await um.signinRedirect({ state: { returnTo: target } });
@@ -176,6 +189,7 @@ export function createSession(config: WebConfig, options: SessionOptions = {}): 
         if (!/[?&]code=/.test(loc.search)) throw new Error("no code in callback");
         const u = await um.signinCallback(loc.href);
         if (!u) throw new Error("no user from callback");
+        if (leaving()) return state;
         user = u;
         const returnTo = (u.state as { returnTo?: unknown } | undefined)?.returnTo;
         replaceUrl(typeof returnTo === "string" && returnTo.startsWith("/") ? returnTo : "/");
@@ -203,6 +217,7 @@ export function createSession(config: WebConfig, options: SessionOptions = {}): 
 
   return {
     start() {
+      if (leaving()) return Promise.resolve(state);
       // Renew is (re)started first, on every branch: StrictMode calls dispose() then start()
       // while the first start is still pending (2.9). The library start is idempotent.
       try {
@@ -225,11 +240,26 @@ export function createSession(config: WebConfig, options: SessionOptions = {}): 
     getAccessToken: () => user?.access_token ?? null,
     isDemoUser: () => state.groups.includes(DEMO_GROUP),
     getDisplayName: () => displayNameOf(user?.profile),
+    async renew() {
+      if (!user) return false;
+      try {
+        const u = await um.signinSilent();
+        if (!u) throw new Error("no user from renewal");
+        if (leaving()) return false;
+        accept(u);
+        return true;
+      } catch {
+        if (user) publish({ status: "renewal_failed", groups: state.groups });
+        return false;
+      }
+    },
     signIn,
     async signOut() {
       user = null;
+      // Lock first so a renewal or load already in flight cannot bring the user back during the awaits.
+      publish({ status: "signing_out", groups: [] });
+      um.stopSilentRenew();
       await um.removeUser();
-      publish({ status: "signed_out", groups: [] });
       const logoutUri = encodeURIComponent(`${loc.origin}/`);
       navigate(
         `${domainBase(config.cognitoDomain)}/logout?client_id=${encodeURIComponent(config.userPoolClientId)}&logout_uri=${logoutUri}`,

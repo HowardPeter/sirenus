@@ -3,52 +3,53 @@
  * variables. Per Level only color, layout and the status line change (16.2).
  * No animation, no transition, no sound (16.6).
  *
- * Light palette (ui.md "Theme"). Levels 0 to 2 tint only the status area and
- * the accent on a near-white page; Level 3 makes the status area solid red
- * with white text and tints the page red. Text contrast is at least 4.5:1 on
- * --bg, --surface and --status-bg of every level.
+ * Dark palette (owner decision 2026-11-30, replaces the light one of
+ * 2026-11-27). Levels 0 to 2 tint only the status area and the accent on a
+ * near-black page; Level 3 makes the status area solid red with white text and
+ * tints the page dark red. Text contrast is at least 4.5:1 on --bg, --surface
+ * and --status-bg of every level.
  */
 :root,
 [data-level="0"] {
-  --bg: #f6f7f8;
-  --surface: #ffffff;
-  --text: #1c2229;
-  --muted: #55606c;
-  --accent: #17703f;
-  --border: #d8dde2;
-  --status-bg: #e8f5ed;
-  --status-text: #0f4a29;
+  --bg: #0d1014;
+  --surface: #161a21;
+  --text: #e6e9ed;
+  --muted: #9aa4ae;
+  --accent: #3ecf7c;
+  --border: #2a3039;
+  --status-bg: #0f2a1b;
+  --status-text: #86e8ad;
   --side-panel-display: block;
 }
 [data-level="1"] {
-  --bg: #f6f7f8;
-  --surface: #ffffff;
-  --text: #1c2229;
-  --muted: #55606c;
-  --accent: #9a5b00;
-  --border: #d8dde2;
-  --status-bg: #fff3d1;
-  --status-text: #5c3700;
+  --bg: #0d1014;
+  --surface: #161a21;
+  --text: #e6e9ed;
+  --muted: #9aa4ae;
+  --accent: #f0b429;
+  --border: #2a3039;
+  --status-bg: #2e2208;
+  --status-text: #ffd772;
   --side-panel-display: block;
 }
 [data-level="2"] {
-  --bg: #f6f7f8;
-  --surface: #ffffff;
-  --text: #1c2229;
-  --muted: #55606c;
-  --accent: #c0281c;
-  --border: #d8dde2;
-  --status-bg: #fde8e6;
-  --status-text: #7a1710;
+  --bg: #0d1014;
+  --surface: #161a21;
+  --text: #e6e9ed;
+  --muted: #9aa4ae;
+  --accent: #ff6b5e;
+  --border: #2a3039;
+  --status-bg: #3a1210;
+  --status-text: #ffaaa2;
   --side-panel-display: block;
 }
 [data-level="3"] {
-  --bg: #fbe4e2;
-  --surface: #ffffff;
-  --text: #2b0d0b;
-  --muted: #6b3b37;
-  --accent: #b3150a;
-  --border: #e3b3af;
+  --bg: #2a0907;
+  --surface: #3a0e0b;
+  --text: #fde8e6;
+  --muted: #f2aaa3;
+  --accent: #ff7a6e;
+  --border: #5c1a14;
   --status-bg: #c0160a;
   --status-text: #ffffff;
   --side-panel-display: none;
@@ -58,28 +59,61 @@
  * badge, inline accents), which can differ from the page level.
  */
 :root {
-  --level-0-fg: #17703f;
-  --level-0-soft: #e8f5ed;
-  --level-0-line: #a9d8bb;
-  --level-1-fg: #8a5100;
-  --level-1-soft: #fff3d1;
-  --level-1-line: #f0cf7a;
-  --level-2-fg: #b42318;
-  --level-2-soft: #fdecea;
-  --level-2-line: #f4b4ad;
+  --level-0-fg: #6ee59b;
+  --level-0-soft: #0f2a1b;
+  --level-0-line: #1f5a37;
+  --level-1-fg: #ffd166;
+  --level-1-soft: #2e2208;
+  --level-1-line: #6b4e10;
+  --level-2-fg: #ff8a80;
+  --level-2-soft: #3a1210;
+  --level-2-line: #7a2a22;
   --level-3-fg: #ffffff;
   --level-3-soft: #c0160a;
   --level-3-line: #c0160a;
-  --nav-active: #eef0f2;
-  --nav-active-l3: #f6dedb;
-  --log-bg: #17191c;
+  --nav-active: #222833;
+  --nav-active-l3: #4a120e;
+  --log-bg: #07090b;
   --log-text: #e6e8eb;
   --log-muted: #9aa3ad;
   --mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+/* Inline light: a static dot in the beacon colours; the size is set by data-size (24 to 32 px). */
+:root {
+  --light-0: #2e9e5b;
+  --light-1: #d9b21f;
+  --light-2: #d93a2f;
+  --light-3: #8b1a1a;
+  --light-no-data: #6b7280;
+  --light-offline: #374151;
+}
+.cr-inline-light {
+  display: inline-block;
+  border-radius: 50%;
+  width: 1.75rem;
+  height: 1.75rem;
+  background-color: var(--light-no-data);
+}
+.cr-inline-light[data-display-state="0"] { background-color: var(--light-0); }
+.cr-inline-light[data-display-state="1"] { background-color: var(--light-1); }
+.cr-inline-light[data-display-state="2"] { background-color: var(--light-2); }
+.cr-inline-light[data-display-state="3"] { background-color: var(--light-3); }
+.cr-inline-light[data-display-state="offline"] { background-color: var(--light-offline); }
+.cr-inline-light[data-size="24"] { width: 24px; height: 24px; }
+.cr-inline-light[data-size="25"] { width: 25px; height: 25px; }
+.cr-inline-light[data-size="26"] { width: 26px; height: 26px; }
+.cr-inline-light[data-size="27"] { width: 27px; height: 27px; }
+.cr-inline-light[data-size="28"] { width: 28px; height: 28px; }
+.cr-inline-light[data-size="29"] { width: 29px; height: 29px; }
+.cr-inline-light[data-size="30"] { width: 30px; height: 30px; }
+.cr-inline-light[data-size="31"] { width: 31px; height: 31px; }
+.cr-inline-light[data-size="32"] { width: 32px; height: 32px; }
 /* Everything is sized in rem: 110% makes every component about 10% larger, as in the wireframe proportions. */
 html {
   font-size: 110%;
+}
+html {
+  color-scheme: dark;
 }
 body {
   margin: 0;
@@ -90,7 +124,7 @@ body {
 /*
  * Mantine surface and text variables, declared again on the element that
  * carries data-level so they follow the level (a variable declared on :root
- * would keep the level 0 values). Cards (Paper) take the white surface.
+ * would keep the level 0 values). Cards (Paper) take the surface color.
  */
 .cr-root {
   min-height: 100vh;

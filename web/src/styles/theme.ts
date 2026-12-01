@@ -1,6 +1,6 @@
 /**
- * The one Mantine theme (control-room-ux design "Theme and components"). Light scheme is forced
- * by the provider. Colors come only from the level variables of `levels.css`, so a level change
+ * The one Mantine theme (control-room-ux design "Theme and components"). Dark scheme is forced
+ * by the provider (owner decision 2026-11-30). Colors come only from the level variables of `levels.css`, so a level change
  * recolors every component at once. Motion is off for every component.
  */
 import { Badge, Button, Collapse, createTheme, Menu, Modal, Paper, Popover, Tooltip, type CSSVariablesResolver } from "@mantine/core";
@@ -40,16 +40,24 @@ export const theme = createTheme({
     },
   },
   primaryColor: "level",
-  // Filled buttons (Acknowledge, Got it) are near-black, as in the wireframes.
+  // Filled buttons (Acknowledge, Got it) take the text color: light buttons with dark text.
   primaryShade: 9,
   colors: { level: levelAccent },
   defaultRadius: "md",
   components: {
     // Sentence-case, quiet badges (ui.md "Style reference").
     Badge: Badge.extend({ defaultProps: { tt: "none", variant: "default", radius: "xl", fw: 500 } }),
-    Button: Button.extend({ defaultProps: { fw: 500 } }),
+    // Mantine draws filled text in white; on the dark theme the primary filled button is light
+    // (var(--text)), so its label takes the page color instead.
+    Button: Button.extend({
+      defaultProps: { fw: 500 },
+      vars: (_theme, props) =>
+        (props.variant ?? "filled") === "filled" && (props.color === undefined || props.color === "level")
+          ? { root: { "--button-bg": "var(--text)", "--button-hover": "var(--muted)", "--button-color": "var(--bg)" } }
+          : { root: {} },
+    }),
     Paper: Paper.extend({ defaultProps: { radius: "md" } }),
-    // Dialogs and menus render in a portal outside the level root: give them the white surface.
+    // Dialogs and menus render in a portal outside the level root: give them the surface color.
     Modal: Modal.extend({
       defaultProps: { ...NO_MOTION, radius: "md" },
       styles: {
@@ -68,7 +76,8 @@ export const theme = createTheme({
 /** Maps Mantine's surface, text, border and accent variables to the level variables. */
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
-  light: {
+  light: {},
+  dark: {
     "--mantine-color-body": "var(--bg)",
     "--mantine-color-text": "var(--text)",
     "--mantine-color-dimmed": "var(--muted)",
@@ -80,5 +89,4 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     "--mantine-primary-color-filled": "var(--text)",
     "--mantine-primary-color-filled-hover": "var(--text)",
   },
-  dark: {},
 });

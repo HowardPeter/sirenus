@@ -39,6 +39,7 @@ resource "aws_lambda_function" "fn" {
   timeout                        = 5
   memory_size                    = var.lambda_memory_mb
   reserved_concurrent_executions = each.value.reserved_concurrency
+  layers                         = each.value.layers
 
   environment {
     variables = each.value.env
@@ -51,7 +52,7 @@ resource "aws_lambda_function" "fn" {
 
   tags = { Name = "${local.name_prefix}-${each.key}" }
 
-  depends_on = [aws_iam_role_policy.fn]
+  depends_on = [aws_iam_role_policy.fn, aws_iam_role_policy.checkout_fis]
 }
 
 # --- LOAD GENERATOR ------------------------------------------------------------

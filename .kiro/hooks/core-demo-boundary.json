@@ -6,7 +6,7 @@
       "trigger": "PostFileSave",
       "action": {
         "type": "agent",
-        "prompt": "Check the file just saved against the plugin-first rule: deleting demo-harness/ and infra/demo/ must leave the core deployable. Flag any import, relative path, package dependency, hard-coded resource name or env var that points into demo-harness/ or infra/demo (e.g. target app, load gen, FIS template names). The core may only learn about alert sources through incident events from contracts/incident-event. Report 'boundary OK' if nothing is wrong."
+        "prompt": "If the diff of this save does not touch an import, path, package dependency, resource name or env var that could point into demo-harness/ or infra/demo, reply with one line and stop. Otherwise check the file just saved against the plugin-first rule: deleting demo-harness/ and infra/demo/ must leave the core deployable. Flag any import, relative path, package dependency, hard-coded resource name or env var that points into demo-harness/ or infra/demo (e.g. target app, load gen, FIS template names). The core may only learn about alert sources through incident events from contracts/incident-event. Report 'boundary OK' if nothing is wrong."
       },
       "description": "Core code (services/, web/) must never depend on demo props (demo-harness/, infra/demo).",
       "matcher": "(services/.*[^/]*\\.ts$|web/src/.*[^/]*\\.ts$|web/src/.*[^/]*\\.tsx$|services/package\\.json$|web/package\\.json$)",

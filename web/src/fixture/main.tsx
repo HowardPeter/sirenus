@@ -20,7 +20,7 @@ function Root() {
   const [notice, setNotice] = useState<string | undefined>(undefined);
   showNotice = setNotice;
   return (
-    <MantineProvider theme={theme} forceColorScheme="light">
+    <MantineProvider theme={theme} forceColorScheme="dark">
       <App deps={deps} />
       {notice !== undefined && (
         <Affix position={{ bottom: 16, right: 16 }}>

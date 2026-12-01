@@ -1,3 +1,9 @@
 # Copy to terraform.tfvars (git-ignored) and fill in real values.
 database_url     = "postgresql://postgres.[YOUR-PROJECT]:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
 supabase_db_host = "db.[YOUR-PROJECT].supabase.co"
+
+# M8 Nightmare Drill (defaults shown). drill_enabled = false deploys no drill and needs no infra/core.
+# drill_enabled            = true
+# drill_safety_concurrency = 8  # ~80% of `aws lambda get-account-settings` ConcurrentExecutions (800 once the quota is 1000)
+# drill_daily_limit        = 20
+# fis_slow_poll_seconds    = 15

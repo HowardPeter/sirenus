@@ -1,0 +1,340 @@
+/* Local look of the Phone_Window. Own file: web/virtual/ imports nothing from web/src/.
+   Dark in every theme: fixed colours, no media query. No flashing; the ring pulse runs at
+   0.625 per second, under the 3 per second cap (3.5). Wireframes 2c, 2d, 2e. */
+html,
+body {
+  margin: 0;
+  font-family: "Geist Variable", system-ui, sans-serif;
+  background: #0b0b0e;
+  color-scheme: dark;
+}
+
+.phone-page,
+.phone-page button,
+.phone-page h1,
+.phone-page h2 {
+  font-family: "Geist Variable", system-ui, sans-serif;
+}
+
+.phone-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  background: #0b0b0e;
+  color: #f2f2f5;
+}
+
+.phone-handset {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
+  min-height: 40rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem 1.5rem;
+  background: #121216;
+  border: 1px solid #2c2c34;
+  border-radius: 2.5rem;
+}
+
+.phone-handset[data-screen="ringing"] {
+  background: linear-gradient(#1c2a31, #101214);
+}
+
+.phone-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: #c9c9d1;
+}
+.phone-statusbar__camera {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #000;
+}
+.phone-statusbar__battery {
+  width: 1.2rem;
+  height: 0.6rem;
+  border: 1px solid #c9c9d1;
+  border-radius: 0.2rem;
+}
+
+.phone-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-header {
+  text-align: center;
+  margin-top: 0.5rem;
+}
+.phone-header__title {
+  font-size: 1.6rem;
+  font-weight: 400;
+  color: #f2f2f5;
+}
+.phone-header__sub {
+  font-size: 0.85rem;
+  color: #a2a2ad;
+}
+
+/* Message card (2e) */
+.phone-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.25rem 1rem;
+  background: #1c1c22;
+  border-radius: 1rem;
+  text-align: center;
+}
+.phone-card__icon {
+  width: 2.6rem;
+  height: 2.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: #2c2c34;
+  color: #e4e4ea;
+}
+.phone-card__icon[data-tone="ok"] {
+  background: #25402f;
+  color: #7fdc9f;
+}
+.phone-card__icon[data-tone="warn"] {
+  background: #45391f;
+  color: #f1c35a;
+}
+.phone-card__icon[data-tone="bad"] {
+  background: #4a2626;
+  color: #f08a8a;
+}
+.phone-card__title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #fff;
+}
+.phone-card__detail {
+  font-size: 0.85rem;
+  color: #b8b8c2;
+}
+.phone-footer {
+  margin-top: auto;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #a2a2ad;
+}
+.phone-notice {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #f1c35a;
+}
+.phone-toast {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgba(241, 195, 90, 0.12);
+  border: 1px solid rgba(241, 195, 90, 0.4);
+}
+
+/* Ringing (2c) */
+.phone-ringing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  text-align: center;
+}
+.phone-ringing__label {
+  font-size: 0.85rem;
+  color: #9fb4bd;
+}
+.phone-ringing__name {
+  font-size: 2rem;
+  font-weight: 400;
+}
+.phone-ringing__who {
+  font-size: 0.9rem;
+  color: #b8c6cc;
+}
+.phone-avatar {
+  margin-top: 1rem;
+  padding: 1.5rem;
+  border-radius: 50%;
+  background: #1b2a2d;
+}
+.phone-avatar[data-ringing="true"] {
+  animation: phone-pulse 1.6s ease-in-out infinite;
+}
+.phone-avatar__disc {
+  width: 6.5rem;
+  height: 6.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #34677f;
+  font-size: 2.4rem;
+  color: #d8f0fa;
+}
+@keyframes phone-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-avatar[data-ringing="true"] {
+    animation: none;
+  }
+}
+
+.phone-actions {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 0.75rem;
+}
+.phone-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+.phone-action__label {
+  font-size: 0.8rem;
+  color: #d4d4da;
+}
+.phone-round.phone-round--red,
+.phone-round.phone-round--green {
+  width: 4.2rem;
+  height: 4.2rem;
+  padding: 0;
+  border-radius: 50%;
+  color: #fff;
+}
+.phone-round--red {
+  background: #e0453b;
+}
+.phone-round--green {
+  background: #2ea66a;
+}
+.phone-round--red:hover {
+  background: #c93a31;
+}
+.phone-round--green:hover {
+  background: #278f5a;
+}
+.phone-icon[data-down="true"] {
+  transform: rotate(135deg);
+}
+
+/* In call (2d) */
+.phone-status {
+  padding: 0.6rem 0.8rem;
+  background: #1c1c22;
+  border-radius: 0.8rem;
+}
+.phone-status__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.85rem;
+}
+.phone-status__replays {
+  font-size: 0.8rem;
+  color: #a2a2ad;
+}
+.phone-status__bar {
+  height: 0.25rem;
+  margin-top: 0.5rem;
+  border-radius: 0.2rem;
+  background: #2c2c34;
+}
+.phone-status__bar[data-active="true"] {
+  background: #7fdcb2;
+}
+.phone-lastreplay {
+  font-size: 0.85rem;
+  text-align: center;
+  color: #f1c35a;
+}
+.phone-prompt {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #c9c9d1;
+}
+.phone-prompt strong {
+  color: #9bbcf2;
+}
+
+.phone-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem 1rem;
+  justify-items: center;
+}
+.phone-key {
+  width: 4.1rem;
+  height: 4.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: #1f1f26;
+  color: #f2f2f5;
+}
+.phone-key:focus-visible {
+  outline: 2px solid #9bbcf2;
+  outline-offset: 2px;
+}
+.phone-key__digit {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.phone-key__letters {
+  min-height: 0.7rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #8a8a95;
+}
+/* Coloured ring on keys 1 and 9 only (10.4) */
+.phone-key[data-ring="1"] {
+  border-color: #7fdcb2;
+}
+.phone-key[data-ring="9"] {
+  border-color: #8aa9f0;
+}
+
+.phone-hangup-row {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+}
+.phone-pill.phone-pill {
+  width: 5rem;
+  height: 3.2rem;
+  padding: 0;
+  border-radius: 1.6rem;
+  background: #e0453b;
+  color: #fff;
+}
+.phone-pill:hover {
+  background: #c93a31;
+}

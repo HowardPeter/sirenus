@@ -115,13 +115,13 @@ variable "checkout_burn_rate_threshold" {
 }
 
 variable "checkout_burn_short_window_seconds" {
-  description = "Short burn-rate window in seconds (the alarm period, evaluated every minute on a sliding window). Sets how fast the page clears. See the math in alarms.tf."
+  description = "Short burn-rate window in seconds (the alarm period, evaluated every minute on a sliding window). Sets how fast the page clears. At least 120: a 60 s window is judged on a half-published minute and can miss a page. See the math in alarms.tf."
   type        = number
   default     = 120
 
   validation {
-    condition     = var.checkout_burn_short_window_seconds >= 60 && var.checkout_burn_short_window_seconds % 60 == 0
-    error_message = "checkout_burn_short_window_seconds must be a multiple of 60."
+    condition     = var.checkout_burn_short_window_seconds >= 120 && var.checkout_burn_short_window_seconds % 60 == 0
+    error_message = "checkout_burn_short_window_seconds must be a multiple of 60 and at least 120 (a 60 s window misses pages, see alarms.tf)."
   }
 }
 
@@ -198,4 +198,58 @@ variable "loadgen_reserved_concurrency" {
   description = "Reserved concurrency for the load generator. -1 = no reservation (the account limit is too low to reserve; use 1 once it is raised so runs never overlap)."
   type        = number
   default     = -1
+}
+
+# --- M8 NIGHTMARE DRILL (drill.tf) ----------------------------------------------
+
+variable "drill_enabled" {
+  description = "Deploys the Nightmare Drill (FIS on checkout, drill API, worker, state machine, /drill.json). false = none of it, and infra/demo applies without infra/core."
+  type        = bool
+  default     = true
+}
+
+variable "core_outputs_file" {
+  description = "Path to the core outputs (written by infra/core), relative to infra/demo. Read only when drill_enabled."
+  type        = string
+  default     = "../outputs/core.json"
+
+  validation {
+    condition     = !var.drill_enabled || fileexists(var.core_outputs_file)
+    error_message = "core outputs file not found (core_outputs_file): apply infra/core first or set drill_enabled = false."
+  }
+}
+
+variable "drill_safety_concurrency" {
+  description = "Safety alarm threshold: account Lambda ConcurrentExecutions (Maximum). Set to ~80% of the account limit (aws lambda get-account-settings)."
+  type        = number
+  # 80% of the account limit of 1000 (was 8 for the old limit of 10: the slow scenario's 1.5 s
+  # delay alone reaches 8 and tripped the safety stop on 2026-12-01).
+  default = 800
+
+  validation {
+    condition     = var.drill_safety_concurrency >= 1
+    error_message = "drill_safety_concurrency must be at least 1."
+  }
+}
+
+variable "drill_daily_limit" {
+  description = "Max drill runs started per UTC day (shared judge account: bounds FIS cost and phone calls)."
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.drill_daily_limit >= 0 && floor(var.drill_daily_limit) == var.drill_daily_limit
+    error_message = "drill_daily_limit must be a whole number >= 0."
+  }
+}
+
+variable "fis_slow_poll_seconds" {
+  description = "AWS_FIS_SLOW_POLL_INTERVAL_SECONDS on checkout (FIS default 60 s means up to 60 s before a fault starts)."
+  type        = number
+  default     = 15
+
+  validation {
+    condition     = var.fis_slow_poll_seconds >= 1
+    error_message = "fis_slow_poll_seconds must be at least 1."
+  }
 }

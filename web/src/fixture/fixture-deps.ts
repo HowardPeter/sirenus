@@ -23,6 +23,7 @@ export function createFixtureDeps(scenario: Scenario, onSignOut: () => void): Ap
     loadConfig: async () => ({ status: "ready", config: FIXTURE_CONFIG }),
     createSession: () => createStubSession({ groups: scenario.groups, onSignOut }),
     createDataSource: () => scenario.source,
+    drill: scenario.drill,
   };
 }
 

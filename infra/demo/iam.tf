@@ -48,6 +48,16 @@ resource "aws_iam_role_policy" "fn" {
   policy = data.aws_iam_policy_document.fn[each.key].json
 }
 
+# M8: checkout reads the FIS extension's config (FisConfigs/ in the drill's bucket). Policy from the
+# drill module; absent when drill_enabled = false.
+resource "aws_iam_role_policy" "checkout_fis" {
+  count = var.drill_enabled ? 1 : 0
+
+  name   = "${local.name_prefix}-checkout-fis"
+  role   = aws_iam_role.fn["checkout"].id
+  policy = local.checkout_fis.s3_read_policy_json
+}
+
 # --- LOAD GENERATOR ------------------------------------------------------------
 # Execution role: own logs only (no SSM, no lambda:InvokeFunction, no other AWS access).
 

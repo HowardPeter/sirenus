@@ -410,3 +410,79 @@
 .cr-timeline-row[data-latest="true"] .mantine-Text-root {
   color: inherit;
 }
+
+/* Drill notices and refusals (wireframes 3f, 3i): light tint, thin border in the alert color, ring icon. */
+.cr-notice {
+  border: 1px solid color-mix(in srgb, var(--alert-color) 35%, transparent);
+}
+.cr-notice .mantine-Alert-icon {
+  margin-inline-end: var(--mantine-spacing-xs);
+}
+.cr-skeleton-row {
+  border: 1px solid var(--border);
+  border-radius: var(--mantine-radius-md);
+  padding: 1rem 0.75rem;
+}
+.cr-notice-ring {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.cr-notice {
+  background: color-mix(in srgb, var(--alert-color) 12%, var(--surface));
+}
+
+/* Incident screen: long content scrolls inside capped boxes, never the page (control-room-drill 17.3 to 17.5). */
+.cr-details pre {
+  max-height: 12rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cr-log-block {
+  max-height: 24rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+/* The box itself scrolls (and takes focus), so the cap and the keyboard scroll hit the same element. */
+.cr-trail-box {
+  max-height: 20rem;
+  overflow: auto;
+}
+.cr-trail-box table {
+  min-width: 26rem;
+}
+.cr-trail-box td {
+  overflow-wrap: anywhere;
+}
+.cr-trail-box td:first-child {
+  white-space: nowrap;
+}
+.cr-trail-box thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--mantine-color-body);
+}
+.cr-trail-list,
+[data-testid="trail-list"] {
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.cr-details pre:focus-visible,
+.cr-log-block:focus-visible,
+.cr-trail-list:focus-visible,
+[data-testid="trail-list"]:focus-visible,
+.cr-trail-box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Result_Chip: indigo outline, default text colour (m8-drill-fix 3.2 sketch). Mantine palette variable, not a level colour. */
+.cr-result-chip {
+  border-color: var(--mantine-color-indigo-6);
+}

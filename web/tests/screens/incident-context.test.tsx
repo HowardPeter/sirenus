@@ -58,7 +58,7 @@ describe("context section states (7.1, 7.2)", () => {
         context: ctx({ logs: { status: "partial", lines: [line("2026-01-01T10:00:01.000Z", "boom")] }, cloudtrail: fixtureContext.cloudtrail! }),
       }),
     );
-    const logs = await screen.findByRole("region", { name: labels.logs });
+    const logs = await screen.findByTestId("logs-section");
     expect(within(logs).getByTestId("section-badge")).toHaveTextContent(labels.sectionPartial);
     expect(within(logs).queryByText(labels.sectionError)).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: labels.cloudtrail })).getByText(/UpdateFunctionConfiguration/)).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe("context section states (7.1, 7.2)", () => {
 
   it("shows Throttled on CloudTrail", async () => {
     renderScreen(createFixtureDataSource({ context: ctx({ logs: fixtureContext.logs!, cloudtrail: { status: "throttled", events: [] } }) }));
-    const trail = await screen.findByRole("region", { name: labels.cloudtrail });
+    const trail = await screen.findByTestId("cloudtrail-section");
     expect(within(trail).getByTestId("section-badge")).toHaveTextContent(labels.sectionThrottled);
     expect(screen.getByRole("region", { name: labels.logs })).toBeInTheDocument();
   });
@@ -75,7 +75,7 @@ describe("context section states (7.1, 7.2)", () => {
     renderScreen(
       createFixtureDataSource({ context: ctx({ logs: fixtureContext.logs!, cloudtrail: { status: "error", events: [] } }) }),
     );
-    const trail = await screen.findByRole("region", { name: labels.cloudtrail });
+    const trail = await screen.findByTestId("cloudtrail-section");
     expect(within(trail).getByTestId("section-badge")).toHaveTextContent(incidentText.badgeError);
     expect(within(trail).getByRole("alert")).toHaveTextContent(labels.sectionError);
     expect(within(screen.getByRole("region", { name: labels.logs })).queryByRole("alert")).not.toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("log lines (6.6)", () => {
   it("shows the group per line, 20 rows, then Show all (n)", async () => {
     const lines = Array.from({ length: 25 }, (_, i) => line("2026-01-01T10:00:01.000Z", `error ${i}`));
     renderScreen(createFixtureDataSource({ context: ctx({ logs: { status: "ok", lines } }) }));
-    const logs = await screen.findByRole("region", { name: labels.logs });
+    const logs = await screen.findByTestId("logs-section");
     expect(within(logs).getAllByTestId("log-line")).toHaveLength(20);
     expect(within(logs).getAllByText("/aws/lambda/checkout")).toHaveLength(20);
     fireEvent.click(within(logs).getByRole("button", { name: "Show all (25)" }));
@@ -146,13 +146,13 @@ describe("time zone (6.8, P11)", () => {
 });
 
 describe("details (6.9)", () => {
-  it("shows details collapsed, as received, under the raw label", async () => {
+  it("shows details open, as received, under the raw label (control-room-drill 17.2)", async () => {
     const { container } = renderScreen(
       createFixtureDataSource({ incidents: [incident({ details: { burnRate: 14.4 } })], timelines: { [ID]: [opened] } }),
     );
     await screen.findByText(labels.details);
     const panel = container.querySelector("details")!;
-    expect(panel.open).toBe(false);
+    expect(panel.open).toBe(true);
     expect(panel.textContent).toContain("14.4");
   });
 

@@ -63,14 +63,9 @@ output "checkout_burn_long_alarm_arn" {
   value       = aws_cloudwatch_metric_alarm.checkout_burn["long"].arn
 }
 
-output "page_alarm_name" {
-  description = "Composite page alarm name (sirenus-page- prefix, matched by the core's EventBridge rule)."
-  value       = aws_cloudwatch_composite_alarm.checkout_page.alarm_name
-}
-
-output "page_alarm_arn" {
-  description = "Composite page alarm ARN (the incident dedupKey / source.ref)."
-  value       = aws_cloudwatch_composite_alarm.checkout_page.arn
+output "page_alarms" {
+  description = "Composite page alarms by key (errors, latency): name (sirenus-page- prefix, matched by the core's EventBridge rule) and ARN (the incident dedupKey / source.ref). Keys match the scenario pageAlarm field."
+  value       = local.page_alarm_outputs
 }
 
 output "fault_latency_ms_max" {
@@ -91,6 +86,63 @@ output "loadgen_function_arn" {
 output "loadgen_schedule_name" {
   description = "EventBridge Scheduler schedule (group default) that drives the load generator. Drills enable/disable it by name."
   value       = aws_scheduler_schedule.loadgen.name
+}
+
+# --- M8 Nightmare Drill (null when drill_enabled = false) ---------------------------
+
+output "drill_api_url" {
+  description = "Drill HTTP API base URL (JWT /v0/web/drills..., IAM /v0/drills...)."
+  value       = try(module.drill[0].drill_api_url, null)
+}
+
+output "drill_table_name" {
+  description = "Drill table (runs, lock, day counters)."
+  value       = try(module.drill[0].drill_table_name, null)
+}
+
+output "drill_state_machine_arn" {
+  description = "Drill state machine ARN."
+  value       = try(module.drill[0].drill_state_machine_arn, null)
+}
+
+output "drill_safety_alarm_name" {
+  description = "Safety alarm (account Lambda concurrency); FIS stop condition and drill end check."
+  value       = try(module.drill[0].drill_safety_alarm_name, null)
+}
+
+output "fis_config_bucket" {
+  description = "Bucket the FIS Lambda extension on checkout polls (FisConfigs/)."
+  value       = try(module.drill[0].fis_config_bucket, null)
+}
+
+output "fis_template_ids" {
+  description = "Scenario id -> FIS experiment template id (fis scenarios only)."
+  value       = try(module.drill[0].fis_template_ids, null)
+}
+
+output "drill_log_group_names" {
+  description = "Drill log groups (drill-api, drill-worker, operator-audio, drill-sfn, drill-api-access, fis)."
+  value       = try(module.drill[0].drill_log_group_names, null)
+}
+
+output "drill_function_names" {
+  description = "drill-api, drill-worker and operator-audio Lambda names."
+  value       = try(module.drill[0].drill_function_names, null)
+}
+
+output "operator_audio_function_name" {
+  description = "Virtual phone audio Lambda (spec virtual-phone); null when the drill is off."
+  value       = try(module.drill[0].operator_audio_function_name, null)
+}
+
+output "operator_audio_log_group_name" {
+  description = "Log group of the virtual phone audio Lambda; null when the drill is off."
+  value       = try(module.drill[0].operator_audio_log_group_name, null)
+}
+
+output "operator_audio_url" {
+  description = "Virtual phone audio route base URL (also operatorAudioUrl in /drill.json); null when the drill is off."
+  value       = try(module.drill[0].operator_audio_url, null)
 }
 
 # Handoff file for Kiro and scripts. Non-sensitive values only: no DB URL or host.
@@ -116,9 +168,20 @@ resource "local_file" "outputs" {
     checkout_burn_short_alarm_arn  = aws_cloudwatch_metric_alarm.checkout_burn["short"].arn
     checkout_burn_long_alarm_name  = aws_cloudwatch_metric_alarm.checkout_burn["long"].alarm_name
     checkout_burn_long_alarm_arn   = aws_cloudwatch_metric_alarm.checkout_burn["long"].arn
-    page_alarm_name                = aws_cloudwatch_composite_alarm.checkout_page.alarm_name
-    page_alarm_arn                 = aws_cloudwatch_composite_alarm.checkout_page.arn
+    page_alarms                    = local.page_alarm_outputs
     loadgen_function_name          = aws_lambda_function.loadgen.function_name
     loadgen_schedule_name          = aws_scheduler_schedule.loadgen.name
+    loadgen_schedule_group         = aws_scheduler_schedule.loadgen.group_name
+    drill_api_url                  = try(module.drill[0].drill_api_url, null)
+    drill_table_name               = try(module.drill[0].drill_table_name, null)
+    drill_state_machine_arn        = try(module.drill[0].drill_state_machine_arn, null)
+    drill_safety_alarm_name        = try(module.drill[0].drill_safety_alarm_name, null)
+    fis_config_bucket              = try(module.drill[0].fis_config_bucket, null)
+    fis_template_ids               = try(module.drill[0].fis_template_ids, null)
+    drill_log_group_names          = try(module.drill[0].drill_log_group_names, null)
+    drill_function_names           = try(module.drill[0].drill_function_names, null)
+    operator_audio_function_name   = try(module.drill[0].operator_audio_function_name, null)
+    operator_audio_log_group_name  = try(module.drill[0].operator_audio_log_group_name, null)
+    operator_audio_url             = try(module.drill[0].operator_audio_url, null)
   })}\n"
 }

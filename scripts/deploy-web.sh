@@ -4,6 +4,8 @@
 #
 # config.json is never uploaded or deleted: Terraform owns the deployed one, and Vite copies a
 # developer's git-ignored web/public/config.json into dist/.
+# drill.json is never uploaded or deleted either: infra/demo owns it (M8). Deleting it would turn the
+# drill off in the web.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,7 +55,7 @@ fi
 [[ -f "$WEB/dist/index.html" ]] || { echo "missing web/dist/index.html: the build failed or was skipped" >&2; exit 1; }
 
 S3="s3://$BUCKET"
-KEEP=(--exclude config.json --exclude config.example.json)
+KEEP=(--exclude config.json --exclude config.example.json --exclude drill.json)
 
 # 1. Content-hashed assets, before the page that names them.
 if [[ -d "$WEB/dist/assets" ]]; then

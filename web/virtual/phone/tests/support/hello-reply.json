@@ -1,0 +1,11 @@
+{
+  "kind": "hello-reply",
+  "call": {
+    "type": "call_requested",
+    "incidentId": "inc-0001",
+    "at": "2026-11-27T09:15:04.000Z",
+    "tier": 1,
+    "name": "Alex Rivera",
+    "role": "Primary on-call"
+  }
+}

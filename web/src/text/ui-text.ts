@@ -64,6 +64,20 @@ export const labels = {
   openLight: "Open virtual light",
   popupBlocked:
     "The browser blocked the virtual light window. Allow pop-ups and try again.",
+  popupBlockedLink: "Open the virtual light in a tab",
+  lightOpened: "The virtual light opened in its own window.",
+  keepVirtualOpen: "For the best experience, keep the virtual light and the virtual phone open.",
+  sirenWhileRemoving: "Removing the fault. The alarm stops in a few seconds.",
+  sirenAfterAck: "Incident acknowledged. The alarm stops in a few seconds.",
+  introPlaying: "Playing the scenario intro.",
+  introStop: "Stop",
+  openPhone: "Open virtual phone",
+  phoneBlocked:
+    "The browser blocked the virtual phone window. Allow pop-ups and try again.",
+  phoneBlockedAfterStart:
+    "The drill has started, but the browser blocked the virtual phone window. Use the phone button in the side panel, or open it in a tab.",
+  phoneBlockedLink: "Open the virtual phone in a tab",
+  phoneOpened: "The virtual phone opened in its own window.",
   mtta: "MTTA",
   mttr: "MTTR",
   avgMtta: "Average MTTA",
@@ -86,7 +100,7 @@ export const labels = {
   confirm: "Got it",
   reviewShort: "Review",
   lightShort: "Light",
-  lightUnavailable: "Virtual light is not available yet",
+  phoneShort: "Phone",
   linkLive: "Live",
   linkConnecting: "Connecting",
   linkOffline: "Offline",
@@ -202,3 +216,116 @@ export const incidentText = {
   noEvents: "No events yet.",
   contextPlaceholder: "Error logs and recent CloudTrail changes appear here for an open incident.",
 } as const;
+
+/** Drill texts (control-room-drill requirements 3 to 7 and 10). Placeholders: {title} {phase} {time}. */
+export const drillText = {
+  startButton: "Start drill",
+  starting: "Starting…",
+  controlRunning: "Drill · {title} · {phase} {time}",
+  controlRunningNoTitle: "Drill · {phase} {time}",
+  controlRunningShort: "Drill · {phase}",
+  phaseNames: { warming: "Starting", injecting: "Fault on", recovering: "Removing fault" },
+  phaseLater: "–",
+  phaseSkipped: "Skipped",
+  phaseDone: "✓",
+  phaseCurrent: "●",
+  /** Drill_Control label in `injecting` (16.6, 16.10). */
+  chipLabels: {
+    waitingForAlarm: "Waiting for alarm",
+    acknowledge: "Acknowledge",
+    nextEndFault: "Next: press End fault",
+    endingFault: "Ending fault",
+    endingFaultShort: "Drill · Ending fault",
+  },
+  /** Notification of 14.2. */
+  faultOnNotice: {
+    title: "Fault is on",
+    body: "The demo shop is now failing on purpose. Waiting for CloudWatch to raise the alarm, usually 2 to 3 minutes. The incident appears here when it does.",
+    close: "Close",
+  },
+  /** Step_List of 16.2 to 16.4. Placeholder: {channel}. */
+  steps: {
+    alarmWaiting: "Waiting for the alarm (2 to 3 minutes)",
+    alarmDone: "Alarm fired, incident opened",
+    ackWaiting: "Acknowledge it on the phone or the Incident screen",
+    ackDone: "Acknowledged ({channel})",
+    fix: "Fix it: press End fault",
+  },
+  /** Result_Chip and Result_Popover (15, 19). Placeholders: {title} {reason}. */
+  resultChip: "Drill · {title} · {reason}",
+  resultChipNoTitle: "Drill · {reason}",
+  resultChipShort: "Drill · {reason}",
+  resultEndedRow: "Ended · {reason}",
+  resultClose: "Close",
+  resultReviewLink: "Incident review",
+  resultTexts: {
+    ended:
+      "Fault removed: your fix is in. The incident closes by itself when CloudWatch sees checkout healthy again, about 3 to 4 minutes. Then open Incident review for MTTA and MTTR.",
+    max_duration:
+      "The fault ran its maximum time and was removed. The incident closes by itself when CloudWatch sees checkout healthy again, about 3 to 4 minutes.",
+    safety_alarm: "The safety alarm stopped the drill early.",
+    failedDenied:
+      "The drill stopped before the fault started: the fault service is not set up in this account. Nothing was broken by it. An incident open now has another cause.",
+    failed:
+      "The drill stopped because of an error. The fault was removed. An incident open now has another cause.",
+  },
+  dialogTitle: "Start a drill",
+  intro:
+    "A drill breaks the demo checkout for real. Sirenus then handles it like any incident: alarm, light, call, escalation.",
+  callNotices: {
+    real: "This calls the real on-call phone.",
+    stub: "Calls are simulated: the timeline records them and no phone rings. Acknowledge on the Incident screen.",
+    unknown: "This may call the on-call phone.",
+  },
+  sharedDemoNotice:
+    "Everyone signed in to the shared demo sees this drill and can end it.",
+  endReasons: {
+    ended: "Fault ended",
+    max_duration: "Max time",
+    safety_alarm: "Safety stop",
+    failed: "Failed",
+  },
+  lastRun: "Last drill: {title} · {reason} · {time}",
+  lastRunNoTitle: "Last drill: {reason} · {time}",
+  startRefusals: {
+    busy: "Another drill is running.",
+    alarm_active: "A page alarm is already firing. Wait until it is OK.",
+    daily_limit: "The daily drill limit is reached. Try again tomorrow.",
+  },
+  startFailed: "The drill could not start. Try again.",
+  endsBy: "Ends by {time} at the latest",
+  warmingNote: "Starting traffic and the fault. This takes a few seconds.",
+  injectingNote:
+    "The alarm fires a few minutes after the fault starts; the incident then opens on the Overview.",
+  recoveringNote: "Removing the fault. This takes a few seconds.",
+  settlingNote:
+    "The last drill is settling: CloudWatch is waiting to see checkout healthy again. Next drill from {time}.",
+  endFault: "End fault",
+  endFaultNote:
+    "Press End fault when you are ready: it stands for your fix. The drill ends and the incident closes in a few seconds.",
+  ending: "Ending…",
+  endingFault: "Ending the fault…",
+  endFailed: "Could not end the fault. Try again.",
+  scenariosEmpty: "No scenarios available.",
+  scenariosError: "Scenarios could not load.",
+  statusStale: "Drill status not updated since {time}.",
+  runningTitle: "Drill running",
+  retry: "Retry",
+  scenarioMeta: "{company} · {date}",
+  maxDuration: "Ends by itself after {duration} at most",
+  postmortemLink: "Read the original postmortem ↗",
+  scenarioGroup: "Scenario",
+  cancel: "Cancel",
+} as const;
+
+export type DrillCallNoticeKey = keyof typeof drillText.callNotices;
+export type DrillStartRefusalCode = keyof typeof drillText.startRefusals;
+
+/** Maps `callMode` of Drill_Config to a text key; anything but `real` or `stub` is `unknown` (1.7, 4.5). */
+export function callNoticeKey(callMode: unknown): DrillCallNoticeKey {
+  return callMode === "real" || callMode === "stub" ? callMode : "unknown";
+}
+
+export function callNotice(callMode: unknown): string {
+  return drillText.callNotices[callNoticeKey(callMode)];
+}

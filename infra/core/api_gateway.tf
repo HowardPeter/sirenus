@@ -183,6 +183,40 @@ resource "aws_apigatewayv2_route" "ws_disconnect" {
   target    = "integrations/${aws_apigatewayv2_integration.ws_connect.id}"
 }
 
+# Keep-alive: the browser sends {"action":"ping"} every 30 s and expects {"type":"pong"} back. A MOCK
+# integration answers in API Gateway itself (no Lambda, no table write). It lets the browser notice a
+# dead socket that never got a close frame (2026-11-29: "Live" with no events after a server-side
+# $disconnect), and the traffic keeps the 10-minute idle timeout from closing a quiet socket.
+# Brief: docs/briefs/m8-drill-fix-2.md.
+resource "aws_apigatewayv2_integration" "ws_ping" {
+  api_id                        = aws_apigatewayv2_api.ws.id
+  integration_type              = "MOCK"
+  template_selection_expression = "200"
+  request_templates             = { "200" = jsonencode({ statusCode = 200 }) }
+}
+
+resource "aws_apigatewayv2_integration_response" "ws_ping" {
+  api_id                        = aws_apigatewayv2_api.ws.id
+  integration_id                = aws_apigatewayv2_integration.ws_ping.id
+  integration_response_key      = "$default"
+  template_selection_expression = "200"
+  response_templates            = { "200" = jsonencode({ type = "pong" }) }
+}
+
+resource "aws_apigatewayv2_route" "ws_ping" {
+  #checkov:skip=CKV_AWS_309:API Gateway runs authorizers on $connect only; only an authorized connection can send.
+  api_id                              = aws_apigatewayv2_api.ws.id
+  route_key                           = "ping"
+  target                              = "integrations/${aws_apigatewayv2_integration.ws_ping.id}"
+  route_response_selection_expression = "$default"
+}
+
+resource "aws_apigatewayv2_route_response" "ws_ping" {
+  api_id             = aws_apigatewayv2_api.ws.id
+  route_id           = aws_apigatewayv2_route.ws_ping.id
+  route_response_key = "$default"
+}
+
 resource "aws_lambda_permission" "ws_authorizer" {
   statement_id  = "AllowWsApiAuthorizer"
   action        = "lambda:InvokeFunction"
@@ -203,7 +237,8 @@ resource "aws_lambda_permission" "ws_connect" {
 
 # The token is in the query string, so no log may hold it (requirement 19.5): the access log is a
 # fixed field list with no path, query string or identity, and execution logging, which prints the
-# request, stays off. Do not add fields here.
+# request, stays off. Add no field that can carry the request. The two disconnect fields hold only the
+# close code and API Gateway's reason text (why a socket was closed: idle, client, 2-hour limit).
 resource "aws_apigatewayv2_stage" "ws" {
   api_id      = aws_apigatewayv2_api.ws.id
   name        = local.ws_stage_name
@@ -229,6 +264,8 @@ resource "aws_apigatewayv2_stage" "ws" {
       status           = "$context.status"
       integrationError = "$context.integrationErrorMessage"
       authError        = "$context.authorizer.error"
+      disconnectCode   = "$context.disconnectStatusCode"
+      disconnectReason = "$context.disconnectReason"
     })
   }
 
@@ -237,6 +274,7 @@ resource "aws_apigatewayv2_stage" "ws" {
     aws_api_gateway_account.this,
     aws_apigatewayv2_route.ws_connect,
     aws_apigatewayv2_route.ws_disconnect,
+    aws_apigatewayv2_route.ws_ping,
   ]
 }
 

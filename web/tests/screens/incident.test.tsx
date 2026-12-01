@@ -117,9 +117,9 @@ describe("log panel and sections (14.3, 14.4)", () => {
         }),
       }),
     );
-    const logs = await screen.findByRole("region", { name: labels.logs });
+    const logs = await screen.findByTestId("logs-section");
     expect(within(logs).getByRole("alert")).toHaveTextContent(labels.sectionError);
-    const trail = screen.getByRole("region", { name: labels.cloudtrail });
+    const trail = screen.getByTestId("cloudtrail-section");
     expect(within(trail).queryByRole("alert")).not.toBeInTheDocument();
     expect(within(trail).getByText(/UpdateFunctionConfiguration/)).toBeInTheDocument();
     expect(within(trail).getByText(labels.cloudtrailLag)).toBeInTheDocument();

@@ -21,6 +21,7 @@ import type { PushedTimelineEvent } from "../data/live/parse-message";
 import { currentLevel, displayState, type DisplayState, type Level } from "../light/display-state";
 import { createLightSender, type HeartbeatWorkerFactory } from "../light/light-sender";
 import { useLightChannel } from "../light/ports";
+import { useResync } from "../state/resync";
 import {
   applyEvent,
   emptyStore,
@@ -61,6 +62,11 @@ export function useLiveState(): LiveState {
   const state = useContext(LiveStateContext);
   if (state === undefined) throw new Error("useLiveState needs a LiveStateProvider");
   return state;
+}
+
+/** For the drill provider, which also mounts without the live state (tests): undefined then. */
+export function useOptionalLiveState(): LiveState | undefined {
+  return useContext(LiveStateContext);
 }
 
 function toStore(s: SourceSummary): StoreSummary {
@@ -115,7 +121,8 @@ export function LiveStateProvider(props: LiveStateProviderProps) {
       const timeline = r.value.timeline as unknown as readonly PushedTimelineEvent[];
       update((s) => mergeIncident(s, toStore(r.value.incident), timeline));
     };
-    const loadOpen = async () => {
+    /** `sequential` (resync): one incident read at a time, to keep Lambda concurrency low. */
+    const loadOpen = async (sequential = false) => {
       const r = await source.listIncidents({ status: "open" });
       if (!alive) return;
       if (!r.ok) {
@@ -129,7 +136,14 @@ export function LiveStateProvider(props: LiveStateProviderProps) {
       remember(r.value.incidents);
       update((s) => mergeOpenList(s, r.value.incidents.map(toStore)));
       // The Overview needs each open timeline for ack state, countdown and level.
-      for (const i of r.value.incidents) void loadIncident(i.incidentId);
+      if (sequential) {
+        for (const i of r.value.incidents) {
+          if (!alive) return;
+          await loadIncident(i.incidentId);
+        }
+      } else {
+        for (const i of r.value.incidents) void loadIncident(i.incidentId);
+      }
     };
     const loadClosed = async () => {
       const r = await source.listIncidents({ status: "closed", limit: CLOSED_LIST_LIMIT });
@@ -173,6 +187,12 @@ export function LiveStateProvider(props: LiveStateProviderProps) {
     void actions.loadClosed();
   }, [actions]);
 
+  // A missed push or a silently dead socket must not freeze the shell: re-read on a timer and on wake.
+  // Reads one at a time: the shared scheduler awaits this before the screens' own jobs.
+  useResync(async () => {
+    await actions.loadOpen(true);
+    await actions.loadClosed();
+  });
   const levels = openLevels(store);
   const level = currentLevel(levels);
   const state = displayState({

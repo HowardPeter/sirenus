@@ -108,9 +108,12 @@ describe("/light stays outside the guard (3.7)", () => {
   });
 
   it("guardDecision renders /light in every status; other paths keep today's decisions", () => {
-    for (const s of ["loading", "signed_out", "signed_in", "renewal_failed"] as const) {
+    for (const s of ["loading", "signed_out", "signed_in", "signing_out", "renewal_failed"] as const) {
       expect(guardDecision("/light", s)).toBe("render");
     }
+    // Sign-out in progress: guarded paths wait and never start a sign-in.
+    expect(guardDecision("/", "signing_out")).toBe("wait");
+    expect(guardDecision("/incidents", "signing_out")).toBe("wait");
     expect(guardDecision("/", "loading")).toBe("wait");
     expect(guardDecision("/", "signed_out")).toBe("sign_in");
     expect(guardDecision("/", "signed_in")).toBe("render");

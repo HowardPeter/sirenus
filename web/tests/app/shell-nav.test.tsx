@@ -22,7 +22,6 @@ afterEach(() => {
 interface Options {
   width?: number;
   connection?: ConnectionStatus;
-  available?: boolean;
   blocked?: boolean;
 }
 
@@ -30,7 +29,6 @@ function renderAt(props: Partial<ShellProps> = {}, options: Options = {}) {
   setViewportWidth(options.width ?? 1440);
   const source = createFixtureDataSource({ connection: options.connection ?? "connected" });
   const ports = createFakeLightPorts({
-    available: options.available ?? true,
     ...(options.blocked !== undefined ? { blocked: options.blocked } : {}),
   });
   const full: ShellProps = {
@@ -188,26 +186,28 @@ describe("phone menu (5.2)", () => {
   });
 });
 
-describe("light button (1.5 to 1.7; P9)", () => {
-  it("is disabled with the hint while the port is unavailable", () => {
-    renderAt({}, { available: false });
-    expect(screen.getByRole("button", { name: labels.openLight })).toBeDisabled();
-    expect(screen.getByText(labels.lightUnavailable)).toBeInTheDocument();
+describe("light button (3.1, 3.8, 10.4)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is absent in the Sidebar with the flag off", () => {
+    vi.stubGlobal("__SIRENUS_VIRTUAL_LIGHT__", false);
+    renderAt();
+    expect(screen.queryByTestId("light-button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: labels.openLight })).not.toBeInTheDocument();
   });
 
-  it("is disabled in the Rail with the hint available to assistive tech", () => {
-    renderAt({ level: 3 }, { available: false });
-    const button = screen.getByRole("button", { name: labels.lightShort });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(labels.lightUnavailable);
+  it("is absent in the Rail with the flag off", () => {
+    vi.stubGlobal("__SIRENUS_VIRTUAL_LIGHT__", false);
+    renderAt({ level: 3 });
+    expect(screen.queryByRole("button", { name: labels.lightShort })).not.toBeInTheDocument();
   });
 
-  it("is disabled in the phone menu while unavailable", () => {
-    const { ports } = renderAt({}, { width: 390, available: false });
+  it("is absent from the phone menu with the flag off", () => {
+    vi.stubGlobal("__SIRENUS_VIRTUAL_LIGHT__", false);
+    renderAt({}, { width: 390 });
     fireEvent.click(screen.getByRole("button", { name: labels.userMenu }));
-    expect(screen.getByRole("menuitem", { name: labels.openLight })).toHaveAttribute("data-disabled");
-    expect(screen.getByText(labels.lightUnavailable)).toBeInTheDocument();
-    expect(ports.window.openCount).toBe(0);
+    expect(screen.queryByRole("menuitem", { name: labels.openLight })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: labels.signOut })).toBeInTheDocument();
   });
 
   it("opens the window and shows the blocked notice when the popup is blocked", () => {

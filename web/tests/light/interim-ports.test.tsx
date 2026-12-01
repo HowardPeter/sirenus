@@ -91,8 +91,8 @@ describe("interim light ports never throw", () => {
     const { container, rerender } = render(<Light state={2} size={28} />);
     const dot = container.querySelector("[data-display-state]") as HTMLElement;
     expect(dot.getAttribute("data-display-state")).toBe("2");
-    expect(dot.style.width).toBe("28px");
-    expect(dot.style.height).toBe("28px");
+    expect(dot.getAttribute("data-size")).toBe("28");
+    expect(dot.getAttribute("style")).toBeNull();
     expect(container.querySelector("audio, video, animate, [style*='animation']")).toBeNull();
     rerender(<Light state="offline" size={24} />);
     expect(container.querySelector("[data-display-state]")?.getAttribute("data-display-state")).toBe("offline");

@@ -128,6 +128,11 @@ if [[ -z "$STATUS" ]]; then
   echo "demo account created: $NAME"
 fi
 
+# The web shows the ID token `name` (else `email`, else "Signed in"); the demo account has no email.
+# Set on every run, so an account created before this line gets it too (next sign-in).
+aws cognito-idp admin-update-user-attributes --user-pool-id "$POOL" --username "$NAME" \
+  --user-attributes "Name=name,Value=$NAME"
+
 # Group first: the shared-use notice must never be missing on an account that can sign in.
 aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username "$NAME" --group-name "$GROUP"
 

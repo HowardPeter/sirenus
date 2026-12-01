@@ -94,10 +94,11 @@ describe("demo badge (12.3)", () => {
 });
 
 describe("light window button (20.4, 20.5)", () => {
-  it("opens the window through the port and shows no notice", () => {
+  it("opens the window through the port and shows the opened notice (3.7)", () => {
     const { ports } = renderShell();
     fireEvent.click(screen.getByRole("button", { name: labels.openLight }));
     expect(ports.window.openCount).toBe(1);
+    expect(screen.getByText(labels.lightOpened)).toBeInTheDocument();
     expect(screen.queryByText(labels.popupBlocked)).not.toBeInTheDocument();
   });
 

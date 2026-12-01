@@ -18,6 +18,8 @@ import { focusedIncident, rankedOpenIncidents, statusLineState, statusLineText }
 import { ConfigErrorScreen } from "./ConfigErrorScreen";
 import { Providers } from "./Providers";
 import { LiveStateProvider, useLiveState } from "./live-state";
+import { DrillInitialOpenContext, DrillStateProvider, type DrillInitialOpen, type DrillStateProviderProps } from "./drill-state";
+import { PhoneRelayHost } from "../virtual-phone/RelayHost";
 import { Shell } from "./Shell";
 import { SignInRequiredScreen } from "./SignInRequiredScreen";
 import { RouterProvider, useRouter } from "./router";
@@ -37,6 +39,10 @@ export interface AppDeps {
   /** The screens inside the shell (tasks 11.3 to 11.5). */
   readonly renderScreen?: (route: Route, config: WebConfig, navigate: (to: string) => void) => ReactNode;
   readonly pathname?: string;
+  /** Fixture mode only: scripted discovery and source, and the surface to open on load. Never set live. */
+  readonly drill?: Pick<DrillStateProviderProps, "loadConfig" | "createSource"> & {
+    readonly initialOpen?: DrillInitialOpen;
+  };
 }
 
 function useSessionState(session: Session) {
@@ -46,7 +52,13 @@ function useSessionState(session: Session) {
   );
 }
 
-function ShellWithLevel(props: { session: Session; config: WebConfig; focusId?: string; children?: ReactNode }) {
+function ShellWithLevel(props: {
+  session: Session;
+  config: WebConfig;
+  drill?: AppDeps["drill"];
+  focusId?: string;
+  children?: ReactNode;
+}) {
   const live = useLiveState();
   const sessionState = useSessionState(props.session);
   // The Top_Bar text comes from the pure helper of task 7 (`src/state/status-line.ts`).
@@ -60,7 +72,15 @@ function ShellWithLevel(props: { session: Session; config: WebConfig; focusId?: 
       ...(props.focusId !== undefined ? { focus: focusedIncident(live.store, live.summaries, props.focusId) } : {}),
     }),
   );
+  // The drill state sits inside the live state provider and uses its Data_Source event stream.
   return (
+    <DrillInitialOpenContext.Provider value={props.drill?.initialOpen}>
+    <DrillStateProvider
+      session={props.session}
+      {...(props.drill?.loadConfig ? { loadConfig: props.drill.loadConfig } : {})}
+      {...(props.drill?.createSource ? { createSource: props.drill.createSource } : {})}
+    >
+    <PhoneRelayHost session={props.session} />
     <Shell
       level={live.level}
       sessionStatus={sessionState.status}
@@ -76,6 +96,8 @@ function ShellWithLevel(props: { session: Session; config: WebConfig; focusId?: 
     >
       {props.children}
     </Shell>
+    </DrillStateProvider>
+    </DrillInitialOpenContext.Provider>
   );
 }
 
@@ -115,7 +137,7 @@ function GuardedApp(props: { config: WebConfig; deps: AppDeps; path: string }) {
   return (
     <Providers dataSource={dataSource} lightPorts={deps.lightPorts}>
       <LiveStateProvider {...(deps.createWorker ? { createWorker: deps.createWorker } : {})}>
-        <ShellWithLevel session={session} config={config} {...(route.kind === "incident" ? { focusId: route.id } : {})}>{deps.renderScreen?.(route, config, navigate)}</ShellWithLevel>
+        <ShellWithLevel session={session} config={config} {...(deps.drill ? { drill: deps.drill } : {})} {...(route.kind === "incident" ? { focusId: route.id } : {})}>{deps.renderScreen?.(route, config, navigate)}</ShellWithLevel>
       </LiveStateProvider>
     </Providers>
   );
@@ -153,7 +175,7 @@ export function App(props: { deps: AppDeps }) {
     );
   }
   return (
-    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="light">
+    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} forceColorScheme="dark">
       {body}
     </MantineProvider>
   );

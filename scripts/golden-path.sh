@@ -21,6 +21,12 @@
 # in as the shared demo account (scripts/add-operator.sh --demo). These checks change nothing.
 # The WebSocket push is checked by hand.
 #
+# M8 (--drill <scenarioId>): real steps 1-7 on the demo app instead of the replay. Starts a Nightmare
+# Drill through the drill API's IAM route, waits for the real incident (source.ref = the run's pageAlarmArn,
+# opened in the run window), checks light + call, acks per --branch, ends the fault, waits for the
+# close, then checks the drill left nothing behind (run ended, load gen DISABLED, fault flag expired,
+# no running experiment, run settled) and prints MTTA/MTTR from the review. Takes ~6-8 min.
+#
 # Prerequisites: infra/core applied (infra/outputs/core.json written), scripts/seed-roster.sh run;
 # for iot: the device in beacon_devices and `npm ci` in scripts/fake-device.
 # Out of scope: real phone key presses and the physical beacon (tested by hand).
@@ -42,13 +48,19 @@ DEMO_USER="${DEMO_USER:-judge}"
 FAKE_DEVICE="$ROOT/scripts/fake-device/src/main.ts"
 LIGHT="timeline"
 DEVICE="sim-1"
-READY_SECONDS=15
-RETAINED_TIMEOUT=10
+# Probe waits. Both count from node start, so they include SSM reads, the mTLS handshake and the
+# subscribe: 3-8 s from a far region (e.g. Vietnam -> us-east-1). They never affect alarm->light,
+# which comes from the probe's receivedAt. Override with GP_READY_SECONDS / GP_RETAINED_TIMEOUT.
+READY_SECONDS="${GP_READY_SECONDS:-25}"
+RETAINED_TIMEOUT="${GP_RETAINED_TIMEOUT:-20}"
+DRILL=""
+DEMO_OUTPUTS="$ROOT/infra/outputs/demo.json"
 
 usage() {
   cat <<USAGE
 Usage: $(basename "$0") [--outputs <file>] [--branch tier1|tier2|none | --all] [--channel web|phone]
        [--light timeline|iot|auto] [--device <name>] [--no-web] [--context-incident <id>]
+       $(basename "$0") --drill <scenarioId> [--branch tier1|tier2|none] [--demo-outputs <file>] [...]
 
 Replays golden-path steps 2 (page), 3 (light + call) and 5 (ack) against the deployed core via
 the signed HTTP API, then resolves the incident (cleanup). With --light iot it also checks the
@@ -72,11 +84,17 @@ light of steps 3, 4 (fast red) and 7 (green) on an MQTT subscriber (scripts/fake
                     Also check that the context of this incident has log lines and CloudTrail
                     events. Use an incident of a real demo drill: the replayed incidents have
                     source "manual", so their context has no logs.
+  --drill <id>      M8: run a real Nightmare Drill (scenario id, e.g. the-regex) on the demo app
+                    instead of the replay: steps 1-7 with the real alarm, ~10-15 min. Needs
+                    infra/demo applied with drill_enabled and the web checks (M7).
+  --demo-outputs <file>
+                    Demo outputs for --drill (default infra/outputs/demo.json).
   -h, --help        This text.
 
 Prerequisites: apply infra/core, then run scripts/seed-roster.sh; for --light iot, register the
 device in beacon_devices and run npm ci in scripts/fake-device.
 Env: DEMO_USER, the shared demo account for the web checks (default judge).
+     GP_READY_SECONDS (default 25), GP_RETAINED_TIMEOUT (default 20): IoT probe waits, seconds.
 Needs: aws CLI v2, jq, curl >= 7.75 (--aws-sigv4), GNU date; for --light iot, Node >= 22.18.
 Region: AWS_REGION / AWS_DEFAULT_REGION, else .region from the outputs file.
 Out of scope: real phone key presses and the physical beacon (tested by hand).
@@ -105,10 +123,22 @@ while [[ $# -gt 0 ]]; do
     --device)
       [[ "${2:-}" =~ ^[a-zA-Z0-9_-]{1,64}$ ]] || { echo "--device takes a name matching ^[a-zA-Z0-9_-]{1,64}\$" >&2; exit 2; }
       DEVICE="$2"; shift 2 ;;
+    --drill)
+      [[ "${2:-}" =~ ^[a-z0-9-]{1,64}$ ]] || { echo "--drill takes a scenario id (e.g. the-regex)" >&2; exit 2; }
+      DRILL="$2"; shift 2 ;;
+    --demo-outputs)
+      [[ -n "${2:-}" ]] || { echo "--demo-outputs takes a file" >&2; exit 2; }
+      DEMO_OUTPUTS="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+for v in READY_SECONDS RETAINED_TIMEOUT; do
+  [[ "${!v}" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "GP_$v must be 1-999 seconds (got '${!v}')" >&2; exit 2; }
+done
+if [[ -n "$DRILL" && "$ALL" == 1 ]]; then
+  echo "--drill runs one branch: use --branch, not --all" >&2; exit 2
+fi
 
 need() { command -v "$1" >/dev/null || { echo "missing dependency: $1" >&2; exit 1; }; }
 need aws; need jq; need curl; need awk
@@ -221,9 +251,16 @@ load_credentials() {
 # config on stdin, so they never appear in argv, output or the process list.
 HTTP_STATUS=""
 HTTP_BODY=""
-signed_post() {
-  local url="$1" body="$2"
-  printf '%s' "$body" >"$WORK/req.json"
+signed_post() { signed_request POST "$1" "$2"; }
+signed_get() { signed_request GET "$1"; }
+
+# signed_request <method> <url> [json body]
+signed_request() {
+  local method="$1" url="$2" data=()
+  if [[ "$method" == "POST" ]]; then
+    printf '%s' "$3" >"$WORK/req.json"
+    data=(-H 'content-type: application/json' --data-binary @"$WORK/req.json")
+  fi
   : >"$WORK/resp.json"
   HTTP_STATUS="$(
     {
@@ -232,8 +269,8 @@ signed_post() {
       if [[ -n "${AWS_SESSION_TOKEN:-}" ]]; then
         printf 'header = "x-amz-security-token: %s"\n' "$AWS_SESSION_TOKEN"
       fi
-    } | curl -sS -K - -X POST -H 'content-type: application/json' \
-      --data-binary @"$WORK/req.json" -o "$WORK/resp.json" -w '%{http_code}' "$url"
+    } | curl -sS -K - --max-time 30 -X "$method" "${data[@]}" \
+      -o "$WORK/resp.json" -w '%{http_code}' "$url"
   )" || { HTTP_STATUS="000"; HTTP_BODY=""; return 1; }
   HTTP_BODY="$(cat "$WORK/resp.json")"
 }
@@ -816,6 +853,214 @@ step_green() {
   check_retained "step 7b power cycle (IoT)" 0
 }
 
+# ---------------------------------------------------------------- M8 drill (--drill)
+# Real steps 1-7: the drill breaks checkout, the real page alarm opens the incident. The incident is
+# found through the web read (source.ref = page alarm ARN, occurredAt in the run window), so the web
+# checks are required. Reads demo outputs for the drill API and the leftovers check.
+
+DRILL_RUN_ID=""
+DRILL_ENDED=1
+DRILL_RUN="{}"
+MTTA_SECS="-"
+MTTR_SECS="-"
+
+dout() { jq -r --arg k "$1" '.[$k] // empty' "$DEMO_OUTPUTS"; }
+
+drill_get_run() { # sets DRILL_RUN from GET /v0/drills/{runId}; non-zero on error
+  signed_get "$DRILL_API/v0/drills/$DRILL_RUN_ID" && [[ "$HTTP_STATUS" == "200" ]] || return 1
+  DRILL_RUN="$HTTP_BODY"
+}
+
+drill_end() { # POST End fault; sets HTTP_STATUS/HTTP_BODY
+  signed_post "$DRILL_API/v0/drills/$DRILL_RUN_ID/end" '{}'
+}
+
+step_drill_preflight() {
+  local name="drill preflight" k missing=()
+  [[ -f "$DEMO_OUTPUTS" ]] || { record "$name" FAIL "missing $DEMO_OUTPUTS: apply infra/demo"; return 1; }
+  for k in drill_api_url page_alarms loadgen_schedule_name fault_flag_param_name; do
+    [[ -n "$(dout "$k")" ]] || missing+=("$k")
+  done
+  if [[ ${#missing[@]} -gt 0 ]]; then
+    record "$name" FAIL "keys missing in $(basename "$DEMO_OUTPUTS"): ${missing[*]} (apply infra/demo with drill_enabled = true)"
+    return 1
+  fi
+  if [[ -n "$WEB_SKIP" ]]; then
+    record "$name" FAIL "--drill finds the incident through the web read: $WEB_SKIP"; return 1
+  fi
+  if ! web_login; then
+    record "$name" FAIL "cannot sign in as $DEMO_USER: run scripts/add-operator.sh --demo $DEMO_USER"; return 1
+  fi
+  DRILL_API="$(dout drill_api_url)"
+  record "$name" PASS "drill API ok, page alarms $(jq -r '.page_alarms | keys | join(", ")' "$DEMO_OUTPUTS")"
+}
+
+# Step 1: start the drill (IAM route).
+step_drill_start() {
+  local name="step 1 drill start" body
+  body="$(jq -cn --arg s "$DRILL" '{scenarioId: $s}')"
+  if ! signed_post "$DRILL_API/v0/drills" "$body" || [[ "$HTTP_STATUS" != "202" ]]; then
+    record "$name" FAIL "expected 202, got $HTTP_STATUS $(jq -r '.code // empty' <<<"$HTTP_BODY" 2>/dev/null)"; return 1
+  fi
+  DRILL_RUN="$HTTP_BODY"
+  DRILL_RUN_ID="$(jq -r '.runId // empty' <<<"$DRILL_RUN")"
+  [[ -n "$DRILL_RUN_ID" ]] || { record "$name" FAIL "202 without runId"; return 1; }
+  # Each scenario pages through its own alarm (errors or latency); the run carries its ARN.
+  PAGE_ALARM_ARN="$(jq -r '.pageAlarmArn // empty' <<<"$DRILL_RUN")"
+  [[ -n "$PAGE_ALARM_ARN" ]] || { record "$name" FAIL "202 without pageAlarmArn"; return 1; }
+  DEDUP_KEY="$PAGE_ALARM_ARN"
+  DRILL_ENDED=0
+  RUN_ID="$DRILL_RUN_ID"
+  record "$name" PASS "run $DRILL_RUN_ID ($DRILL), phase $(jq -r .phase <<<"$DRILL_RUN"), latest fault end $(jq -r .latestFaultEnd <<<"$DRILL_RUN")"
+}
+
+# Step 2: the real page. Waits until latestFaultEnd for an open incident of the page alarm that
+# opened after the run started.
+step_drill_page() {
+  local name="step 2 page (real alarm)" since until_ms phase
+  since="$(jq -r '.phaseStartedAt.warming' <<<"$DRILL_RUN")"
+  until_ms="$(iso_ms "$(jq -r '.latestFaultEnd' <<<"$DRILL_RUN")")"
+  log "waiting for the page (warm-up 3 s, then the fault; up to $(jq -r .latestFaultEnd <<<"$DRILL_RUN"))"
+  while :; do
+    web_login || true
+    if web_get "/v0/incidents?status=open&limit=20" && [[ "$HTTP_STATUS" == "200" ]]; then
+      INCIDENT_ID="$(jq -r --arg ref "$PAGE_ALARM_ARN" --argjson since "$(iso_ms "$since")" '
+        first(.incidents[] | select(.source.ref == $ref)
+          | select((.occurredAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) * 1000 >= ($since - 1000)))
+        | .incidentId // empty' <<<"$HTTP_BODY" 2>/dev/null || true)"
+      if [[ -n "$INCIDENT_ID" ]]; then
+        OPEN_AT="$(jq -r --arg id "$INCIDENT_ID" 'first(.incidents[] | select(.incidentId == $id)) | .occurredAt' <<<"$HTTP_BODY")"
+        break
+      fi
+    fi
+    if drill_get_run; then
+      phase="$(jq -r .phase <<<"$DRILL_RUN")"
+      if [[ "$phase" == "done" ]]; then
+        record "$name" FAIL "the run ended ($(jq -r .endReason <<<"$DRILL_RUN")) before any page"; return 1
+      fi
+    fi
+    if (( $(date +%s%3N) > until_ms )); then
+      record "$name" FAIL "no open incident for the page alarm by latestFaultEnd"; return 1
+    fi
+    sleep 10
+  done
+  EXEC_ARN="${SM_ARN/:stateMachine:/:execution:}:$INCIDENT_ID"
+  local inj start_to_page="-"
+  inj="$(jq -r '.phaseStartedAt.injecting // empty' <<<"$DRILL_RUN")"
+  [[ -n "$inj" ]] && start_to_page="$(secs_between "$inj" "$OPEN_AT")"
+  log "incident $INCIDENT_ID"
+  record "$name" PASS "incident $INCIDENT_ID opened at $OPEN_AT, fault->page ${start_to_page}s"
+}
+
+# Step 6: End fault, then the alarm returns to OK and the incident closes.
+step_drill_end() {
+  local name="step 6 end fault"
+  if ! drill_end || [[ "$HTTP_STATUS" != "200" ]]; then
+    record "$name" FAIL "expected 200, got $HTTP_STATUS $(jq -r '.code // empty' <<<"$HTTP_BODY" 2>/dev/null)"; return 1
+  fi
+  DRILL_ENDED=1
+  record "$name" PASS "200, endRequested $(jq -r '.endRequested // "null"' <<<"$HTTP_BODY")"
+}
+
+step_drill_close() {
+  local name="step 7 close (alarm OK)" closed_at
+  log "waiting for the alarm to return to OK and the incident to close (up to 15 min)"
+  if ! wait_timeline 900 'any(.[]; .type == "closed")'; then
+    record "$name" FAIL "incident not closed within 15 min of End fault"; return 1
+  fi
+  closed_at="$(first_at '.type == "closed"')"
+  record "$name" PASS "closed at $closed_at (alarm->close $(secs_between "$OPEN_AT" "$closed_at")s)"
+}
+
+# The drill left nothing behind: run done/ended and settled, load gen off, flag expired, no running
+# experiment. The run is done a few seconds after End fault but keeps the load gen on and the lock until
+# its page alarm is OK (settling, docs/briefs/m8-drill-fix-2.md); the close above already waited for OK.
+step_drill_leftovers() {
+  local name="drill leftovers" dl phase reason group state flag until tid exps n running=0 problems=()
+  dl="$(deadline_in 180)"
+  while :; do
+    drill_get_run && phase="$(jq -r .phase <<<"$DRILL_RUN")" || phase="?"
+    [[ "$phase" == "done" && "$(jq -r '.settling // false' <<<"$DRILL_RUN")" != "true" ]] && break
+    past "$dl" && { record "$name" FAIL "run phase $phase (settling $(jq -r '.settling // false' <<<"$DRILL_RUN")) 3 min after close (expected done, settled)"; return 1; }
+    sleep 10
+  done
+  reason="$(jq -r '.endReason // "null"' <<<"$DRILL_RUN")"
+  [[ "$reason" == "ended" ]] || problems+=("endReason $reason (expected ended)")
+
+  group="$(dout loadgen_schedule_group)"
+  state="$(aws scheduler get-schedule --name "$(dout loadgen_schedule_name)" \
+    --group-name "${group:-default}" --query State --output text 2>/dev/null || echo '?')"
+  [[ "$state" == "DISABLED" ]] || problems+=("load gen $state")
+
+  flag="$(aws ssm get-parameter --name "$(dout fault_flag_param_name)" --query Parameter.Value --output text 2>/dev/null || echo '{}')"
+  until="$(jq -r '.until // empty' <<<"$flag" 2>/dev/null || true)"
+  if [[ -n "$until" ]] && (( $(iso_ms "$until") > $(date +%s%3N) )); then problems+=("fault flag until $until"); fi
+
+  while read -r tid; do
+    [[ -n "$tid" ]] || continue
+    if ! exps="$(aws fis list-experiments --experiment-template-id "$tid" --output json 2>/dev/null)"; then
+      problems+=("cannot list experiments of $tid"); continue
+    fi
+    n="$(jq '[.experiments[]? | select(.state.status | IN("pending", "initiating", "running", "stopping"))] | length' <<<"$exps")"
+    running=$(( running + ${n:-0} ))
+  done < <(jq -r '(.fis_template_ids // {}) | .[]' "$DEMO_OUTPUTS")
+  (( running == 0 )) || problems+=("$running FIS experiment(s) still active")
+
+  if [[ ${#problems[@]} -gt 0 ]]; then
+    record "$name" FAIL "$(IFS=';'; echo "${problems[*]}")"; return 1
+  fi
+  record "$name" PASS "run done/ended and settled, load gen DISABLED, fault flag expired, no active experiment"
+}
+
+# MTTA/MTTR from the review (the incident's own metrics; the drill computes none).
+step_drill_review() {
+  local name="step 7 review (MTTA/MTTR)" dl m
+  dl="$(deadline_in 30)"
+  while :; do
+    web_login || true
+    if web_get "/v0/review?limit=50" && [[ "$HTTP_STATUS" == "200" ]]; then
+      m="$(jq -c --arg id "$INCIDENT_ID" 'first(.incidents[] | select(.incidentId == $id)) | .metrics // empty' <<<"$HTTP_BODY" 2>/dev/null || true)"
+      if [[ -n "$m" ]] && jq -e '.mttrMs | type == "number"' <<<"$m" >/dev/null; then
+        MTTA_SECS="$(jq -r 'if .mttaMs == null then "-" else (.mttaMs / 100 | round / 10 | tostring) end' <<<"$m")"
+        MTTR_SECS="$(jq -r '.mttrMs / 100 | round / 10 | tostring' <<<"$m")"
+        record "$name" PASS "MTTA ${MTTA_SECS}s, MTTR ${MTTR_SECS}s, escalations $(jq -r '.escalations' <<<"$m")"
+        return 0
+      fi
+    fi
+    past "$dl" && { record "$name" FAIL "incident or its metrics not in the review after 30 s (HTTP $HTTP_STATUS)"; return 1; }
+    sleep 3
+  done
+}
+
+run_drill() {
+  local branch="$1" ok=0
+  reset_state
+  DEDUP_KEY="-"
+  echo
+  log "== drill $DRILL, branch $branch, channel $CHANNEL, light $LIGHT_NOTE"
+  if step_preflight && step_drill_preflight && { [[ "$LIGHT_SOURCE" != "iot" ]] || start_probe "$branch"; } \
+    && step_drill_start && step_drill_page && step_light_call && step_retained_open "$branch" \
+    && step_branch "$branch"; then
+    ok=1
+    step_web_incident "$branch"
+  fi
+  # Always end the fault once started, even after a failed step.
+  if [[ "$DRILL_ENDED" == 0 ]]; then step_drill_end || true; fi
+  if [[ "$ok" == 1 && -n "$INCIDENT_ID" ]] && step_drill_close; then
+    step_green || true
+    step_drill_review || true
+  fi
+  [[ -n "$DRILL_RUN_ID" ]] && { step_drill_leftovers || true; }
+  if [[ "$LIGHT_SOURCE" == "iot" && -n "$PROBE_OUT" ]]; then
+    stop_probe
+    step_probe_health || true
+  fi
+  print_summary "drill $DRILL / $branch"
+  local rc=$?
+  echo "drill run: ${DRILL_RUN_ID:-<none>}   MTTA: ${MTTA_SECS}s   MTTR: ${MTTR_SECS}s"
+  return "$rc"
+}
+
 # ---------------------------------------------------------------- output
 
 print_summary() {
@@ -888,6 +1133,10 @@ on_exit() {
     log "aborted: resolving incident ${INCIDENT_ID:-<unknown>} (cleanup)"
     cleanup || true
   fi
+  if [[ -n "${DRILL_RUN_ID:-}" && "${DRILL_ENDED:-1}" == 0 ]]; then
+    log "aborted: ending the fault of drill run $DRILL_RUN_ID (it then stops on its own)"
+    drill_end || true
+  fi
   stop_probe
   rm -rf "$WORK"
   exit "$rc"
@@ -898,6 +1147,11 @@ trap 'exit 130' INT TERM
 # ---------------------------------------------------------------- main
 
 choose_light_source
+if [[ -n "$DRILL" ]]; then
+  echo "golden path (drill $DRILL): against $STACK ($REGION); light source: $LIGHT_NOTE; takes ~10-15 min"
+  if run_drill "$BRANCH"; then echo; echo "golden path: PASS (drill $DRILL $BRANCH)"; exit 0; fi
+  echo; echo "golden path: FAIL (drill $DRILL $BRANCH)"; exit 1
+fi
 echo "golden path: against $STACK ($REGION); light source: $LIGHT_NOTE; body validation skipped (no validator CLI in contracts/)"
 if [[ "$ALL" == 1 ]]; then
   BRANCHES=(tier1 tier2 none)

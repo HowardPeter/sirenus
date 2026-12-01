@@ -193,7 +193,9 @@ describe("unknown incident id (8.8, P6)", () => {
 describe("Top_Bar on the empty Incident screen (2.1, 2.2)", () => {
   it("shows the quiet status line, Updated {time} and the link chip", async () => {
     renderAt("/incidents", makeSource({ incidents: [], timelines: {} }).source);
-    expect(await screen.findByTestId("status-line")).toHaveTextContent(labels.allQuiet);
+    // The element exists at once with "Loading…"; the quiet text arrives when the first list read resolves.
+    const line = await screen.findByTestId("status-line");
+    await waitFor(() => expect(line).toHaveTextContent(labels.allQuiet));
     expect(screen.getByTestId("link-chip")).toBeInTheDocument();
     expect(await screen.findByTestId("updated-at")).toBeInTheDocument();
   });

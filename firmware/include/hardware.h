@@ -20,6 +20,48 @@ constexpr uint8_t kBrightnessCap = 64;
 constexpr uint8_t kPowerLimitVolts = 5;
 constexpr uint16_t kPowerLimitMilliamps = 300;
 
+// ---- RGB LED (beacon-rgb-buzzer 4.4, 1.5) ---------------------------------
+// Used by the RGB build only; valid and unused in other builds.
+// Every LEDC pin is attached with an explicit channel (Arduino core 3.x).
+constexpr uint8_t kRgbPinRed = 25;
+constexpr uint8_t kRgbPinGreen = 26;
+constexpr uint8_t kRgbPinBlue = 27;
+constexpr uint8_t kRgbChannelRed = 0;
+constexpr uint8_t kRgbChannelGreen = 1;
+constexpr uint8_t kRgbChannelBlue = 2;
+
+// true = common anode (duty inverted). Default is common cathode.
+constexpr bool kRgbCommonAnode = false;
+
+// Per-colour trim, applied after the brightness cap. 255 = no change.
+constexpr uint8_t kRgbTrimRed = 255;
+constexpr uint8_t kRgbTrimGreen = 255;
+constexpr uint8_t kRgbTrimBlue = 255;
+
+// ---- Buzzer (beacon-rgb-buzzer 4.4, 2.3, 2.4, 2.7, 2.8, 2.9) -------------
+// Used by buzzer builds only; valid and unused in other builds.
+constexpr uint8_t kBuzzerPin = 33;  // GPIO 33
+
+// false = active module (GPIO level), true = passive module (LEDC tone).
+constexpr bool kBuzzerPassive = false;
+
+// true = module sounds when the pin is low.
+constexpr bool kBuzzerActiveLow = false;
+
+// Passive tone and its LEDC channel (explicit, timer 2 on the original ESP32).
+constexpr uint32_t kBuzzerToneHz = 2700;
+constexpr uint8_t kBuzzerChannel = 4;
+
+// Beep timings. A beep starts at the start of each period and lasts "on" ms;
+// beeps stop once State_Age reaches the limit. Level 3 beeps faster than level 2.
+// Keep the periods equal to the light's periods so each beep starts with a flash.
+constexpr uint32_t kBuzzerLevel2OnMs = 100;
+constexpr uint32_t kBuzzerLevel2PeriodMs = 1000;
+constexpr uint32_t kBuzzerLevel2LimitMs = 30000;
+constexpr uint32_t kBuzzerLevel3OnMs = 100;
+constexpr uint32_t kBuzzerLevel3PeriodMs = 334;
+constexpr uint32_t kBuzzerLevel3LimitMs = 60000;
+
 // ---- Animation ------------------------------------------------------------
 constexpr uint32_t kFrameIntervalMs = 20;
 

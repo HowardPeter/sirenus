@@ -32,3 +32,41 @@ await build({
   target: "node22",
   logLevel: "info",
 });
+
+// Nightmare Drill: separate call so the M1 bundles above stay unchanged.
+// Scenario JSON is inlined; the Lambdas read no file at runtime.
+await build({
+  entryPoints: {
+    "drill-api": "src/drill-api.ts",
+    "drill-worker": "src/drill-worker.ts",
+  },
+  outdir: "dist",
+  outExtension: { ".js": ".mjs" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+  loader: { ".json": "json" },
+  banner: {
+    js: "import { createRequire as __createRequire } from 'module'; const require = __createRequire(import.meta.url);",
+  },
+  logLevel: "info",
+});
+
+// Audio_Handler of the virtual phone: its own bundle so the M1 and drill bundles stay unchanged.
+// Imports services/shared/operator-script and operator-voice (pure modules) only.
+await build({
+  entryPoints: {
+    "operator-audio": "src/operator-audio.ts",
+  },
+  outdir: "dist",
+  outExtension: { ".js": ".mjs" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+  banner: {
+    js: "import { createRequire as __createRequire } from 'module'; const require = __createRequire(import.meta.url);",
+  },
+  logLevel: "info",
+});

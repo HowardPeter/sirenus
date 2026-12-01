@@ -4,7 +4,7 @@
  * No runbook, stop button or remediation link (14.8). The page title is rendered by the shell.
  * DOM order is the one-column order: header card with Acknowledge, Timeline, context.
  */
-import { Alert, Anchor, Badge, Button, Code, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Box, Button, Code, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PHONE_QUERY } from "../../app/Shell";
@@ -22,6 +22,7 @@ import { incidentDisplayState, type DisplayState } from "../../light/display-sta
 import { LightSlot } from "../../light/ports";
 import { showAckButton } from "../../state/ack-rule";
 import { remainingSeconds, serverOffsetMs } from "../../state/countdown";
+import { useResync } from "../../state/resync";
 import {
   applyEvent,
   emptyStore,
@@ -315,6 +316,9 @@ function LiveIncident({
     });
   }, [incidentId, loadIncident, loadContext]);
 
+  // Missed pushes must not freeze this screen. Context is not re-read.
+  useResync(() => loadIncident());
+
   // Live events of this incident only (10.1, 10.2).
   useEffect(
     () =>
@@ -497,6 +501,17 @@ function LiveIncident({
         </Paper>
       )}
 
+      {detail?.details !== undefined && (
+        <Paper withBorder p="md" className="cr-details" data-testid="details-card">
+          <details open>
+            <summary>{labels.details}</summary>
+            <Code block mt="sm" className="cr-details-code" tabIndex={0} role="region" aria-label={labels.details}>
+              {JSON.stringify(detail.details, null, 2)}
+            </Code>
+          </details>
+        </Paper>
+      )}
+
       <div className="cr-incident-cols">
         <Paper withBorder p="md" component="section" aria-label={labels.timeline}>
           <Stack gap="xs">
@@ -553,7 +568,7 @@ function LiveIncident({
           )}
 
           {!otherAccount && logs !== undefined && (
-            <section aria-label={labels.logs}>
+            <section data-testid="logs-section">
               <Stack gap="xs">
                 <SectionTitle
                   title={labels.logs}
@@ -571,7 +586,7 @@ function LiveIncident({
                   </Text>
                 )}
                 {logLines.length > 0 && (
-                  <div className="cr-log-block">
+                  <div className="cr-log-block" tabIndex={0} role="region" aria-label={labels.logs}>
                     {logLines.map((line, i) => (
                       <div key={`${line.at}-${i}`} className="cr-log-line" data-testid="log-line">
                         <span className="cr-log-meta">
@@ -592,7 +607,7 @@ function LiveIncident({
           )}
 
           {!otherAccount && trail !== undefined && (
-            <section aria-label={labels.cloudtrail}>
+            <section data-testid="cloudtrail-section">
               <Stack gap="xs">
                 <SectionTitle
                   title={labels.cloudtrail}
@@ -613,7 +628,7 @@ function LiveIncident({
                   </Text>
                 )}
                 {trail.events.length > 0 && phone && (
-                  <Stack gap="xs" data-testid="trail-list">
+                  <Stack gap="xs" data-testid="trail-list" className="cr-trail-list" tabIndex={0} role="region" aria-label={labels.cloudtrail}>
                     {trail.events.map((e, i) => (
                       <div key={`${e.at}-${e.eventName}-${i}`} data-testid="trail-row">
                         <Group justify="space-between" wrap="nowrap" gap="xs">
@@ -628,7 +643,13 @@ function LiveIncident({
                   </Stack>
                 )}
                 {trail.events.length > 0 && !phone && (
-                  <Table.ScrollContainer minWidth={420}>
+                  <Box
+                    className="cr-trail-box"
+                    data-testid="trail-box"
+                    tabIndex={0}
+                    role="region"
+                    aria-label={labels.cloudtrail}
+                  >
                     <Table verticalSpacing="xs" className="cr-table">
                       <Table.Thead>
                         <Table.Tr>
@@ -653,7 +674,7 @@ function LiveIncident({
                         ))}
                       </Table.Tbody>
                     </Table>
-                  </Table.ScrollContainer>
+                  </Box>
                 )}
               </Stack>
             </section>
@@ -662,16 +683,6 @@ function LiveIncident({
         </Paper>
       </div>
 
-      {detail?.details !== undefined && (
-        <Paper withBorder p="md" className="cr-details">
-          <details>
-            <summary>{labels.details}</summary>
-            <Code block mt="sm">
-              {JSON.stringify(detail.details, null, 2)}
-            </Code>
-          </details>
-        </Paper>
-      )}
     </Stack>
   );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Light level variables (control-room-ux task 2; requirements 5.3, 5.4; ui.md "Theme", contrast). */
+/** Dark level variables (control-room-ux task 2; requirements 5.3, 5.4; ui.md "Theme", contrast). */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,8 +34,11 @@ describe("level variables", () => {
     for (const level of [1, 2, 3]) expect(Object.keys(vars(level)).sort()).toEqual(names);
   });
 
-  it("keeps white surfaces at levels 0 to 2 and tints the page red at level 3 (5.3)", () => {
-    for (const level of [0, 1, 2]) expect(vars(level)["--surface"]).toBe("#ffffff");
+  it("keeps dark surfaces at every level and tints the page red at level 3 (5.3, dark theme 2026-11-30)", () => {
+    for (const level of [0, 1, 2, 3]) {
+      for (const name of ["--bg", "--surface"]) expect(luminance(vars(level)[name]!), `level ${level} ${name}`).toBeLessThan(0.05);
+      expect(luminance(vars(level)["--text"]!)).toBeGreaterThan(0.6);
+    }
     const [r, g, b] = rgb(vars(3)["--bg"]!);
     expect(vars(3)["--bg"]).not.toBe(vars(2)["--bg"]);
     expect(r).toBeGreaterThan(g);
@@ -74,11 +77,12 @@ describe("level variables", () => {
 
 describe("theme", () => {
   it("maps Mantine colors to the level variables only", () => {
-    const light = cssVariablesResolver(theme as never).light;
-    for (const value of Object.values(light)) expect(value).toMatch(/^var\(--[\w-]+\)$/);
+    const dark = cssVariablesResolver(theme as never).dark;
+    expect(Object.keys(dark).length).toBeGreaterThan(0);
+    for (const value of Object.values(dark)) expect(value).toMatch(/^var\(--[\w-]+\)$/);
     // ui.md "Style reference": Mantine's palette holds real values, never a CSS variable.
     expect(theme.colors?.level?.every((shade) => /^#[0-9a-f]{6}$/i.test(shade))).toBe(true);
-    // Filled buttons are near-black on every level (wireframes 2d, 2p); the accent stays on level elements.
-    expect(light["--mantine-primary-color-filled"]).toBe("var(--text)");
+    // Filled buttons take the text color on every level; the accent stays on level elements.
+    expect(dark["--mantine-primary-color-filled"]).toBe("var(--text)");
   });
 });
