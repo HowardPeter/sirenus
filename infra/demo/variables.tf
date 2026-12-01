@@ -222,7 +222,9 @@ variable "core_outputs_file" {
 variable "drill_safety_concurrency" {
   description = "Safety alarm threshold: account Lambda ConcurrentExecutions (Maximum). Set to ~80% of the account limit (aws lambda get-account-settings)."
   type        = number
-  default     = 8
+  # 80% of the account limit of 1000 (was 8 for the old limit of 10: the slow scenario's 1.5 s
+  # delay alone reaches 8 and tripped the safety stop on 2026-12-01).
+  default = 800
 
   validation {
     condition     = var.drill_safety_concurrency >= 1

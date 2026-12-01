@@ -76,6 +76,22 @@ resource "aws_apigatewayv2_route" "iam" {
   target             = "integrations/${aws_apigatewayv2_integration.drill_api.id}"
 }
 
+# Virtual phone audio: own integration so the request never reaches drill-api.
+resource "aws_apigatewayv2_integration" "operator_audio" {
+  api_id                 = aws_apigatewayv2_api.drill.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.fn["operator-audio"].invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "operator_audio" {
+  api_id             = aws_apigatewayv2_api.drill.id
+  route_key          = "GET /v0/web/operator-audio/{incidentId}/{tier}"
+  authorization_type = "JWT" # No token: API Gateway answers 401, the handler is not called.
+  authorizer_id      = aws_apigatewayv2_authorizer.jwt.id
+  target             = "integrations/${aws_apigatewayv2_integration.operator_audio.id}"
+}
+
 resource "aws_apigatewayv2_stage" "drill" {
   api_id      = aws_apigatewayv2_api.drill.id
   name        = "$default"
@@ -109,4 +125,12 @@ resource "aws_lambda_permission" "api" {
   function_name = aws_lambda_function.fn["drill-api"].function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.drill.execution_arn}/*/*"
+}
+
+resource "aws_lambda_permission" "operator_audio" {
+  statement_id  = "AllowDrillHttpApiInvokeOperatorAudio"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.fn["operator-audio"].function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.drill.execution_arn}/*/GET/v0/web/operator-audio/*"
 }

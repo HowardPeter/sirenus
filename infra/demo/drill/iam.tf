@@ -148,12 +148,50 @@ data "aws_iam_policy_document" "drill_worker" {
     actions   = ["cloudwatch:DescribeAlarms"]
     resources = [local.describe_alarms_arn]
   }
+
+  # Fast settle (demo only): after removing its fault the worker sets the scenario's page alarm to OK,
+  # so the incident closes at once. Only the composite page alarms, nothing else.
+  statement {
+    sid       = "FastSettlePageAlarm"
+    actions   = ["cloudwatch:SetAlarmState"]
+    resources = [for a in values(var.page_alarms) : a.arn]
+  }
+}
+
+# Virtual phone audio: read the incident and its timeline, read the voice, ask Polly. Nothing else:
+# no write, no SSM roster (the name comes from the call_requested event), no phone number, no Connect.
+data "aws_iam_policy_document" "operator_audio" {
+  #checkov:skip=CKV_AWS_356:polly:SynthesizeSpeech on * (lexicon ARNs only; the script uses no lexicon).
+  statement {
+    sid       = "WriteOwnLogs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.drill["operator-audio"].arn}:*"]
+  }
+
+  statement {
+    sid       = "ReadIncidents"
+    actions   = ["dynamodb:GetItem", "dynamodb:Query"]
+    resources = [var.core.table_arn] # Base table only; default encryption, so no KMS.
+  }
+
+  statement {
+    sid       = "ReadVoiceConfig"
+    actions   = ["ssm:GetParameter"]
+    resources = [local.voice_param_arn]
+  }
+
+  statement {
+    sid       = "OperatorAudio"
+    actions   = ["polly:SynthesizeSpeech"]
+    resources = ["*"] # No resource-level support.
+  }
 }
 
 locals {
   fn_policies = {
-    "drill-api"    = data.aws_iam_policy_document.drill_api.json
-    "drill-worker" = data.aws_iam_policy_document.drill_worker.json
+    "drill-api"      = data.aws_iam_policy_document.drill_api.json
+    "drill-worker"   = data.aws_iam_policy_document.drill_worker.json
+    "operator-audio" = data.aws_iam_policy_document.operator_audio.json
   }
 }
 

@@ -47,10 +47,10 @@ variable "core" {
 
   validation {
     condition = var.core != null && alltrue([
-      for k in ["user_pool_id", "user_pool_client_id", "web_url", "web_bucket", "ssm_prefix", "region", "call_mode"] :
+      for k in ["user_pool_id", "user_pool_client_id", "web_url", "web_bucket", "ssm_prefix", "region", "call_mode", "table_name", "table_arn"] :
       try(var.core[k], null) != null
     ])
-    error_message = "core.json lacks one of user_pool_id, user_pool_client_id, web_url, web_bucket, ssm_prefix, region, call_mode: apply infra/core (M7) first or set drill_enabled = false."
+    error_message = "core.json lacks one of user_pool_id, user_pool_client_id, web_url, web_bucket, ssm_prefix, region, call_mode, table_name, table_arn: apply infra/core (M7) first or set drill_enabled = false."
   }
 }
 

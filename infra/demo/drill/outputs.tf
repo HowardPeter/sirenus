@@ -38,11 +38,26 @@ output "fis_template_ids" {
 }
 
 output "drill_log_group_names" {
-  description = "Drill log groups by key (drill-api, drill-worker, drill-sfn, drill-api-access, fis)."
+  description = "Drill log groups by key (drill-api, drill-worker, operator-audio, drill-sfn, drill-api-access, fis)."
   value       = { for k, g in aws_cloudwatch_log_group.drill : k => g.name }
 }
 
 output "drill_function_names" {
-  description = "drill-api and drill-worker Lambda names."
+  description = "drill-api, drill-worker and operator-audio Lambda names."
   value       = { for k, f in aws_lambda_function.fn : k => f.function_name }
+}
+
+output "operator_audio_function_name" {
+  description = "Virtual phone audio Lambda (spec virtual-phone)."
+  value       = aws_lambda_function.fn["operator-audio"].function_name
+}
+
+output "operator_audio_log_group_name" {
+  description = "Log group of the virtual phone audio Lambda."
+  value       = aws_cloudwatch_log_group.drill["operator-audio"].name
+}
+
+output "operator_audio_url" {
+  description = "Base URL of the virtual phone audio route (the web appends /{incidentId}/{tier})."
+  value       = "${trimsuffix(aws_apigatewayv2_stage.drill.invoke_url, "/")}/v0/web/operator-audio"
 }

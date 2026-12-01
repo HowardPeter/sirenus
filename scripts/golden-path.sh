@@ -48,8 +48,11 @@ DEMO_USER="${DEMO_USER:-judge}"
 FAKE_DEVICE="$ROOT/scripts/fake-device/src/main.ts"
 LIGHT="timeline"
 DEVICE="sim-1"
-READY_SECONDS=15
-RETAINED_TIMEOUT=10
+# Probe waits. Both count from node start, so they include SSM reads, the mTLS handshake and the
+# subscribe: 3-8 s from a far region (e.g. Vietnam -> us-east-1). They never affect alarm->light,
+# which comes from the probe's receivedAt. Override with GP_READY_SECONDS / GP_RETAINED_TIMEOUT.
+READY_SECONDS="${GP_READY_SECONDS:-25}"
+RETAINED_TIMEOUT="${GP_RETAINED_TIMEOUT:-20}"
 DRILL=""
 DEMO_OUTPUTS="$ROOT/infra/outputs/demo.json"
 
@@ -91,6 +94,7 @@ light of steps 3, 4 (fast red) and 7 (green) on an MQTT subscriber (scripts/fake
 Prerequisites: apply infra/core, then run scripts/seed-roster.sh; for --light iot, register the
 device in beacon_devices and run npm ci in scripts/fake-device.
 Env: DEMO_USER, the shared demo account for the web checks (default judge).
+     GP_READY_SECONDS (default 25), GP_RETAINED_TIMEOUT (default 20): IoT probe waits, seconds.
 Needs: aws CLI v2, jq, curl >= 7.75 (--aws-sigv4), GNU date; for --light iot, Node >= 22.18.
 Region: AWS_REGION / AWS_DEFAULT_REGION, else .region from the outputs file.
 Out of scope: real phone key presses and the physical beacon (tested by hand).
@@ -128,6 +132,9 @@ while [[ $# -gt 0 ]]; do
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
+done
+for v in READY_SECONDS RETAINED_TIMEOUT; do
+  [[ "${!v}" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "GP_$v must be 1-999 seconds (got '${!v}')" >&2; exit 2; }
 done
 if [[ -n "$DRILL" && "$ALL" == 1 ]]; then
   echo "--drill runs one branch: use --branch, not --all" >&2; exit 2

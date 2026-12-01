@@ -6,6 +6,7 @@ locals {
   log_groups = {
     "drill-api"        = "${local.log_prefix}/drill-api"
     "drill-worker"     = "${local.log_prefix}/drill-worker"
+    "operator-audio"   = "${local.log_prefix}/operator-audio"
     "drill-sfn"        = "${local.log_prefix}/drill-sfn"
     "drill-api-access" = "${local.log_prefix}/drill-api-access"
     "fis"              = "${local.log_prefix}/fis"

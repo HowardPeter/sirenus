@@ -2,6 +2,8 @@
 # Screenshot the control room in fixture mode for the visual check of
 # .kiro/steering/ui.md: web/screenshots/<screen>-<scenario>-<width>.png and a
 # README.md that pairs each one with its wireframe PNG. No MCP needed.
+# Also shoots the virtual light window (web/virtual/beacon/) as light-<state>-420.png when that
+# page exists, paired with docs/images/light-phone-wireframes/ (filter: `light`).
 #
 # Usage: scripts/ui-shots.sh [filter]   (filter: only shots whose name contains it)
 # Starts `npm run dev:fixture` on port 5174 if nothing is listening there and stops

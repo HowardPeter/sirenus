@@ -1,4 +1,4 @@
-# --- drill-api, drill-worker ---------------------------------------------------
+# --- drill-api, drill-worker, operator-audio ---------------------------------------------------
 # Built by `cd demo-harness && npm ci && npm run build` (scenario JSON inlined, AWS SDK bundled).
 
 data "archive_file" "fn" {
@@ -35,6 +35,10 @@ locals {
       FAULT_FLAG_PARAM       = var.fault_flag_param_name
       FIS_TEMPLATES          = jsonencode(local.fis_template_ids)
     }
+    "operator-audio" = {
+      TABLE_NAME  = var.core.table_name # Core incidents table, read only.
+      VOICE_PARAM = local.voice_param_name
+    }
   }
 
   fis_template_ids = { for id, t in aws_fis_experiment_template.scenario : id => t.id }
@@ -42,7 +46,7 @@ locals {
 
 resource "aws_lambda_function" "fn" {
   #checkov:skip=CKV_AWS_117:Calls AWS APIs only; a VPC would add NAT or endpoints for nothing.
-  #checkov:skip=CKV_AWS_116:drill-api is synchronous; drill-worker failures are caught by the state machine.
+  #checkov:skip=CKV_AWS_116:drill-api and operator-audio are synchronous; drill-worker failures are caught by the state machine.
   #checkov:skip=CKV_AWS_272:Code signing is out of scope for the demo app.
   #checkov:skip=CKV_AWS_173:Env vars hold names and ARNs only; AWS-managed key is enough.
   #checkov:skip=CKV_AWS_50:X-Ray would need permissions beyond the brief.

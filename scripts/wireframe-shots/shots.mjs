@@ -9,9 +9,9 @@ import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
-const [chrome, input, outDir] = process.argv.slice(2);
+const [chrome, input, outDir, title = 'Control room wireframes'] = process.argv.slice(2);
 if (!chrome || !input || !outDir) {
-  console.error('usage: node shots.mjs <chrome> <input.html> <output-dir>');
+  console.error('usage: node shots.mjs <chrome> <input.html> <output-dir> [readme-title]');
   process.exit(2);
 }
 
@@ -45,8 +45,15 @@ try {
         section: (turn?.querySelector('.dv-thd')?.innerText ?? '').trim().replace(/\s*\n\s*/g, ' · '),
         sectionSub: turn?.querySelector('.dv-sub')?.innerText.trim() ?? '',
         group: grp?.innerText.trim() ?? '',
-        screen: text('.dv-card'),
-        notes: [...el.querySelectorAll(':scope > .note')].map((n) => n.innerText.trim()),
+        // Older bundles wrap the frame in .dv-card and the rules in .note; newer ones use
+        // a plain frame div and <p> captions as direct children of the option.
+        screen:
+          text('.dv-card') ||
+          [...el.children]
+            .filter((c) => !c.matches('.dv-olabel, .note, p'))
+            .map((c) => c.innerText.trim())
+            .join('\n'),
+        notes: [...el.querySelectorAll(':scope > .note, :scope > p')].map((n) => n.innerText.trim()),
       };
     }),
   );
@@ -90,7 +97,7 @@ try {
 
   // README index, grouped by section in page order.
   const lines = [
-    '# Control room wireframes',
+    `# ${title}`,
     '',
     `Generated from \`docs/images/${source}\` by \`scripts/wireframe-shots.sh\`. Do not edit; regenerate after the HTML changes.`,
     '',

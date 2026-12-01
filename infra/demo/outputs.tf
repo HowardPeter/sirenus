@@ -121,13 +121,28 @@ output "fis_template_ids" {
 }
 
 output "drill_log_group_names" {
-  description = "Drill log groups (drill-api, drill-worker, drill-sfn, drill-api-access, fis)."
+  description = "Drill log groups (drill-api, drill-worker, operator-audio, drill-sfn, drill-api-access, fis)."
   value       = try(module.drill[0].drill_log_group_names, null)
 }
 
 output "drill_function_names" {
-  description = "drill-api and drill-worker Lambda names."
+  description = "drill-api, drill-worker and operator-audio Lambda names."
   value       = try(module.drill[0].drill_function_names, null)
+}
+
+output "operator_audio_function_name" {
+  description = "Virtual phone audio Lambda (spec virtual-phone); null when the drill is off."
+  value       = try(module.drill[0].operator_audio_function_name, null)
+}
+
+output "operator_audio_log_group_name" {
+  description = "Log group of the virtual phone audio Lambda; null when the drill is off."
+  value       = try(module.drill[0].operator_audio_log_group_name, null)
+}
+
+output "operator_audio_url" {
+  description = "Virtual phone audio route base URL (also operatorAudioUrl in /drill.json); null when the drill is off."
+  value       = try(module.drill[0].operator_audio_url, null)
 }
 
 # Handoff file for Kiro and scripts. Non-sensitive values only: no DB URL or host.
@@ -165,5 +180,8 @@ resource "local_file" "outputs" {
     fis_template_ids               = try(module.drill[0].fis_template_ids, null)
     drill_log_group_names          = try(module.drill[0].drill_log_group_names, null)
     drill_function_names           = try(module.drill[0].drill_function_names, null)
+    operator_audio_function_name   = try(module.drill[0].operator_audio_function_name, null)
+    operator_audio_log_group_name  = try(module.drill[0].operator_audio_log_group_name, null)
+    operator_audio_url             = try(module.drill[0].operator_audio_url, null)
   })}\n"
 }

@@ -22,6 +22,14 @@ locals {
       memory_mb   = 128 # One AWS call per step.
       timeout     = 30
     }
+    # Virtual phone (spec virtual-phone, docs/briefs/p5-virtual-phone-infra.md): the Operator's
+    # script as MP3 for the judge's phone window. Separate from drill-api because it reads the core
+    # incidents table, and drill-api must not.
+    "operator-audio" = {
+      description = "Virtual phone: Polly MP3 of The Operator's script for an incident's current call."
+      memory_mb   = 256 # One DynamoDB read and one Polly call; MP3 cached in memory.
+      timeout     = 10
+    }
   }
 
   # Scenario files: one fact, one place. The FIS templates read the actions from the files themselves.
