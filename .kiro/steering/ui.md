@@ -18,7 +18,7 @@ How the control room looks. Product rules (levels, fear is data, the screen neve
 
 The control room looks like an operator console, in the family of PagerDuty, incident.io, Grafana and the Supabase dashboard. Take these traits, not their colors, logos or layouts:
 
-- Light, flat surfaces: white cards and sidebar on a near-white page, 1 px gray borders instead of shadows (only dialogs and popovers float).
+- Dark, flat surfaces: near-black cards and sidebar on a near-dark page, 1 px dark borders instead of shadows (only dialogs and popovers float).
 - Dense but calm: compact rows, `sm` spacing, no hero banners, no illustrations.
 - Cards with a small sentence-case label above a large value (stat tiles for MTTA, MTTR, open count); badges in sentence case too (Mantine `Badge` uppercases by default: set `tt="none"`).
 - Status as a `Badge` with a dot and text; ids, sources and log lines in `Code` (monospace).
@@ -27,8 +27,8 @@ The control room looks like an operator console, in the family of PagerDuty, inc
 
 ## Theme
 
-- One theme file in `web/src/styles/`, passed to `MantineProvider`, light scheme forced (owner decision 2026-11-27).
-- Colors come only from the level variables of `web/src/styles/levels.css`. No hex value in a component. The theme maps Mantine's surface, text and accent colors to these variables, so a level change recolors everything at once. Levels 0–2 tint only the status bar and accents on a white page; level 3 makes the status bar solid red with white text and tints the page red (`product.md` "Levels").
+- One theme file in `web/src/styles/`, passed to `MantineProvider`, dark scheme forced.
+- Colors come only from the level variables of `web/src/styles/levels.css`. No hex value in a component. The theme maps Mantine's surface, text and accent colors to these variables, so a level change recolors everything at once. Levels 0–2 tint only the status bar and accents on a dark page; level 3 makes the status bar solid red with text and tints the page red (`product.md` "Levels").
 - Motion off everywhere: transition duration 0 for every Mantine component (Modal, Menu, Tooltip, Collapse, Skeleton). The virtual light slot is the only exception, as `product.md` allows.
 - Font: Geist and Geist Mono, bundled from npm (`@fontsource-variable/geist`, `@fontsource-variable/geist-mono`), as in the wireframes (owner decision 2026-11-27). No font from an external CDN. Ids, times, durations and log lines use Geist Mono.
 - Numbers that change (countdown, durations, times, MTTA, MTTR) use tabular figures so they do not jump.

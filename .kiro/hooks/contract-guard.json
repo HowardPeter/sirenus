@@ -6,7 +6,7 @@
       "trigger": "PostFileSave",
       "action": {
         "type": "agent",
-        "prompt": "Review the file just saved. (1) Any incident event type must be imported from the generated types in contracts/incident-event (current version v0, see contracts/incident-event/v0/schema.json and types.ts). Flag any locally redefined interface/type/zod/JSON shape that duplicates the event. (2) Flag any read or write of an event field that is not in the schema. Do not edit contracts/; if a field is missing, stop and tell the owner a contract version bump is needed. Ignore *.test.ts fixtures that import from contracts examples. Report 'contract OK' if nothing is wrong."
+        "prompt": "If the diff of this save does not touch an import or use of incident event types or fields, reply with one line and stop. Otherwise review the file just saved. (1) Any incident event type must be imported from the generated types in contracts/incident-event (current version v0, see contracts/incident-event/v0/schema.json and types.ts). Flag any locally redefined interface/type/zod/JSON shape that duplicates the event. (2) Flag any read or write of an event field that is not in the schema. Do not edit contracts/; if a field is missing, stop and tell the owner a contract version bump is needed. Ignore *.test.ts fixtures that import from contracts examples. Report 'contract OK' if nothing is wrong."
       },
       "description": "Incident event shapes must come from contracts/incident-event; never invent fields.",
       "matcher": "(services/.*[^/]*\\.ts$|web/src/.*[^/]*\\.ts$|web/src/.*[^/]*\\.tsx$|mcp/.*[^/]*\\.ts$|demo-harness/.*[^/]*\\.ts$)",

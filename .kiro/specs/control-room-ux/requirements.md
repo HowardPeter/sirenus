@@ -27,8 +27,8 @@ Module M7 Control room, presentation layer (brief `docs/briefs/m7-control-room-u
 2. THE Sidebar SHALL end with a user row showing the display name (ID token claim `name`, then `email`, else "Signed in") and, for a Demo_User, "Shared demo", and opening a menu with "Signed in as {name}" and Sign out.
 3. WHEN the Operator_User chooses Sign out, THE Web_App SHALL end the session through the session object and show the sign-in.
 4. THE Top_Bar SHALL show a link chip: Live when connected, Connecting while connecting, Offline in neutral grey when disconnected.
-5. WHILE the light-window port reports the window as unavailable, THE Web_App SHALL show "Open virtual light" disabled with the hint "Virtual light is not available yet".
-6. WHILE the port reports the window as available, THE Web_App SHALL enable the button and open the Light_Window on press (`control-room-ui` 20.4).
+5. IF the discovery of spec `virtual-light` finds no light, THEN THE Web_App SHALL hide the button "Open virtual light" (from virtual-light 10.4).
+6. WHILE the discovery finds a light, THE Web_App SHALL show the button and open the Light_Window on press (`control-room-ui` 20.4).
 7. IF the browser blocks the popup, THEN THE Web_App SHALL show the blocked-popup notice of `virtual-light`.
 
 ### Requirement 2: Top bar and status line
@@ -80,7 +80,7 @@ Module M7 Control room, presentation layer (brief `docs/briefs/m7-control-room-u
 #### Acceptance Criteria
 
 1. WHILE the Level is 3 and the viewport is 768 px or wider, THE Web_App SHALL collapse the Sidebar to the Rail with the labels Overview, Incident, Review, the Light button and an avatar that opens the user menu of 1.2, and hide the System block and the user name (amends `control-room-ui` 16.3).
-2. WHILE the viewport is narrower than 768 px, THE Web_App SHALL show no Sidebar, a compact Top_Bar with the app name, chip and Status_Line, a Tab_Bar Overview, Incident, Review, the page title of the screen (Overview, Incident, Incident review) under the status row, and the user menu of 1.2, with the "Shared demo" badge and "Open virtual light", from an avatar in the Top_Bar.
+2. WHILE the viewport is narrower than 768 px, THE Web_App SHALL show no Sidebar, a compact Top_Bar with the app name, chip and Status_Line, a Tab_Bar Overview, Incident, Review, the page title of the screen (Overview, Incident, Incident review) under the status row, and the user menu of 1.2, with the "Shared demo" badge and, when the discovery finds a light (from virtual-light), "Open virtual light", from an avatar in the Top_Bar.
 3. WHILE the Level is 3, THE Top_Bar status area SHALL be solid red with white text, the page SHALL carry a red tint, and the Overview SHALL show the incident card at full width with "Open incident →" and without stat tiles and "Recently closed".
 4. WHILE the Level is 1, THE Web_App SHALL use the Level 2 layout with an amber accent and an amber-tinted status area.
 5. WHILE the viewport is 390 px wide, THE Incident screen SHALL show the Ack button above the fold (tests check DOM order only; the visual check checks the fold).
@@ -136,7 +136,7 @@ Module M7 Control room, presentation layer (brief `docs/briefs/m7-control-room-u
 
 1. THE Empty_Incident_Screen SHALL show the Timeline with "No events yet." and the context area with "Error logs and recent CloudTrail changes appear here for an open incident." in every state of 8.4 to 8.8.
 2. THE Empty_Incident_Screen SHALL show no Ack button and no countdown, and make no context request.
-3. THE Empty_Incident_Screen SHALL show the inline light with the current Display_State (rules in `control-room-ui` 17.1 to 17.3, patterns in `virtual-light` 1).
+3. THE Empty_Incident_Screen SHALL show the inline light with the current Display_State (rules in `control-room-ui` 17.1 to 17.3), drawn as the static inline dot of `virtual-light` 2.7 with no blink, rotation or sound (from virtual-light).
 
 ### Requirement 10: Incident review screen
 
@@ -175,4 +175,4 @@ Module M7 Control room, presentation layer (brief `docs/briefs/m7-control-room-u
 
 ## Changes to other specs
 
-Amended by reference: `control-room-ui` 11.5, 11.9, 11.10, 12.1, 12.2, 13.1, 13.3, 13.4, 13.6, 14.x, 16.1 to 16.5, 20.4; `control-room-ui-fix` 2.2, 2.14. `virtual-light` 2 is updated directly (tasks.md). `control-room-ui` 17.1 to 17.3 stay as the Display_State rules; 2.2 to 2.8 and 8.4 to 8.7 add that the quiet text needs the same condition as a green Display_State. Data-layer follow-ups in `web/src/data/` (no new Data_Source method): the review mapper keeps the per-incident `level` as an optional `level` on `ReviewItem`; `ContextReply` log lines gain `group`; the mapper turns Logs Insights timestamps into ISO UTC.
+Amended by reference: `control-room-ui` 11.5, 11.9, 11.10, 12.1, 12.2, 13.1, 13.3, 13.4, 13.6, 14.x, 16.1 to 16.5, 20.4; `control-room-ui-fix` 2.2, 2.14. Items of this file amended "(from virtual-light)": 1.5, 5.2 and 9.3. `control-room-ui` 17.1 to 17.3 stay as the Display_State rules; 2.2 to 2.8 and 8.4 to 8.7 add that the quiet text needs the same condition as a green Display_State. Data-layer follow-ups in `web/src/data/` (no new Data_Source method): the review mapper keeps the per-incident `level` as an optional `level` on `ReviewItem`; `ContextReply` log lines gain `group`; the mapper turns Logs Insights timestamps into ISO UTC.

@@ -179,7 +179,7 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 
 1. WHILE an Incident is open and not acked, THE Web_App SHALL show an Ack button for it.
 2. WHEN the Operator_User presses Ack, THE Web_App SHALL send the Incident_Id to the Ack_API route for signed-in users.
-3. WHEN the Ack_API receives a request on the route for signed-in users, THE Ack_API SHALL record the Ack_Channel `web` whatever channel the body names.
+3. WHEN the Ack_API receives a request on the route for signed-in users whose body has no `channel` or the `channel` `web`, THE Ack_API SHALL record the Ack_Channel `web` (from virtual-phone).
 4. WHEN the `acked` Timeline_Event arrives, THE Web_App SHALL hide the Ack button; the button follows the timeline and not the HTTP reply.
 5. IF the Ack_API answers "already acked", THEN THE Web_App SHALL refetch the Incident, then show a calm notice with the time of the `acked` Timeline_Event, and show no error.
 6. WHEN several Operator_Users press Ack at once, THE Ack_API SHALL record one `acked` Timeline_Event, as in `escalation-engine` 5.7.
@@ -188,6 +188,8 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 9. IF the refetched timeline holds no `acked` Timeline_Event, THEN THE Web_App SHALL show the notice of 11.5 without a time.
 10. IF the Ack_API answers that the Incident is not waiting for an ack, THEN THE Web_App SHALL show a neutral notice, refetch the Incident, and show no error.
 11. WHILE an Incident is open, has an `unacknowledged` Timeline_Event and has no `acked` Timeline_Event, THE Web_App SHALL show the Ack button, as `escalation-engine` 5.1 accepts that ack.
+12. WHEN the Ack_API receives a request on the route for signed-in users whose body has the `channel` `phone`, THE Ack_API SHALL record the Ack_Channel `phone` (from virtual-phone).
+13. IF the Ack_API receives a request on the route for signed-in users whose body has any other `channel`, THEN THE Ack_API SHALL answer a client error and write no Timeline_Event, as `escalation-engine` 5.8 (from virtual-phone).
 
 ### Requirement 12: Shared demo notice
 
@@ -206,7 +208,7 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 #### Acceptance Criteria
 
 1. THE Overview SHALL show the health (open incidents or none) and the current Level, which is the highest Light_Level over the Open_Incidents that have one and 0 when no Incident is open.
-2. THE Overview SHALL show the Virtual_Light for the Display_State of 17.3, small and inline (about 24 to 32 px, the size of a status icon) and never as a panel, as the Virtual_Light component requires.
+2. THE Overview SHALL show a static status dot in the beacon colours for the Display_State of 17.3, small and inline (about 24 to 32 px, the size of a status icon) and never as a panel, with no blink, no rotation and no sound (from virtual-light).
 3. THE Overview SHALL list Open_Incidents with Level, time open and ack state, and the last few Closed_Incidents.
 4. WHILE an Open_Incident waits for an ack, THE Overview SHALL show the ack countdown: the Tier_Wait seconds of that Tier minus the time since the `at` of the latest `call_requested`, measured on the browser clock corrected by its offset to the server time of the latest Read_API reply.
 5. IF the countdown reaches zero without a new Timeline_Event, THEN THE Overview SHALL show zero and wait for the escalation event.
@@ -221,7 +223,7 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 #### Acceptance Criteria
 
 1. THE Incident screen SHALL show the summary, Level, status and `source.kind` of the Incident.
-2. THE Incident screen SHALL show the Virtual_Light for the Display_State of 17.6, small and inline (about 24 to 32 px, the size of a status icon) and never as a panel, as the Virtual_Light component requires, and the live timeline.
+2. THE Incident screen SHALL show a static status dot in the beacon colours for the Display_State of 17.6, small and inline (about 24 to 32 px, the size of a status icon) and never as a panel, with no blink, no rotation and no sound (from virtual-light), and the live timeline.
 3. WHEN the Incident screen opens, THE Web_App SHALL request the context once, and request it again only when the Operator_User presses refresh.
 4. THE Incident screen SHALL show the log panel only when the logs section exists.
 5. THE Incident screen SHALL show the CloudTrail list with a note that CloudTrail can lag several minutes.
@@ -251,7 +253,7 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 3. WHILE the Level is 3, THE Web_App SHALL hide the side panels.
 4. THE Web_App SHALL render each Timeline_Event type as one status line from one template per type, all kept in one file with the other UI text.
 5. THE Web_App SHALL use Vietnamese for labels and show the incident `summary` as sent.
-6. THE Web_App SHALL play no sound and show no motion, except the Virtual_Light (spec `virtual-light`).
+6. THE Web_App SHALL play no sound and show no motion, except the Virtual_Light's blink and the Light_Window's sound (spec `virtual-light`) (from virtual-light).
 
 ### Requirement 17: Light state
 
@@ -300,7 +302,7 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 1. WHEN the Display_State of 17.3 changes, THE Control_Room SHALL send a State_Message on the Light_Channel.
 2. WHILE a Control_Room tab is open, THE Control_Room SHALL send a State_Message every 5 seconds.
 3. WHEN a Control_Room tab receives a Hello_Message, THE Control_Room SHALL answer at once with a State_Message of its current Display_State.
-4. THE Control_Room header SHALL show a "Mở đèn ảo" button that opens the Light_Window with the light window opening behaviour of spec `virtual-light`.
+4. THE Control_Room sidebar SHALL show an "Open virtual light" button that opens the Light_Window as defined in spec `virtual-light`, and hide it when the discovery of spec `virtual-light` finds no light (from virtual-light).
 5. IF the browser blocks the popup, THEN THE Web_App SHALL show the blocked-popup notice of spec `virtual-light`.
 6. THE Control_Room SHALL send no State_Message with random timing, and use the Light_Channel message format of spec `virtual-light`.
 7. WHEN the Control_Room receives a Timeline_Event, THE Control_Room SHALL send a State_Message of its current Display_State.
@@ -311,8 +313,8 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 
 - 1.6: amended by 19.1 (adds `source` and the two list attributes to the Incident).
 - Design "Data Models", Incident item: gains `source` and the two list attributes; a list index over them is new.
-- 5.8: amended by 11.8 for the route for signed-in users only: the body needs the Incident_Id and an optional Tier, and a `channel` is ignored. The request parser of `services/ack-api` accepts that body on that route; the IAM route still requires a channel.
-- 5.9: the IAM route is unchanged; 11.2 and 11.3 add a second route for signed-in users that forces the Ack_Channel `web`.
+- 5.8: amended by 11.8 for the route for signed-in users only: the body needs the Incident_Id and an optional Tier, and an optional `channel` is `web` or `phone` as 11.3, 11.12 and 11.13 state (from virtual-phone). The request parser of `services/ack-api` accepts that body on that route; the IAM route still requires a channel.
+- 5.9: the IAM route is unchanged; 11.2 and 11.3 add a second route for signed-in users that records the Ack_Channel `web` or `phone` as 11.3 and 11.12 state (from virtual-phone).
 - 5.4: not amended, by choice. Its answer carries Tier and Ack_Channel only, so the web takes the ack time from the `acked` Timeline_Event after the refetch of 11.5.
 - 5.5, 5.6: unchanged; 11.10 relies on them.
 - 5.1, 5.7: unchanged; 11.6 and 11.11 rely on them.
@@ -320,4 +322,3 @@ The incident event shape comes only from `contracts/incident-event/v0` and the T
 ## Open questions
 
 1. Should the average MTTA exclude never-acked incidents (assumed here, 5.6) or count them as MTTR?
-2. For the owner, addressed to spec `virtual-light`: should its 15 second silence limit be raised to tolerate background-tab throttling of the 5 second heartbeat (20.9)?

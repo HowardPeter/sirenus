@@ -97,6 +97,7 @@ Module M8 Nightmare Drill, web side (brief `docs/briefs/m8-drill-web.md`, fixes 
 6. IF the Drill_API refuses with `daily_limit`, THEN THE Start_Dialog SHALL stay open and show "The daily drill limit is reached. Try again tomorrow." in an alert.
 7. IF the start fails with `unknown_scenario`, a server error or a network error, THEN THE Start_Dialog SHALL stay open and show "The drill could not start. Try again." in an alert.
 8. WHEN a start attempt fails, THE Start_Dialog SHALL enable the button, and a new attempt SHALL replace the previous alert.
+9. WHEN the Operator_User chooses Start drill in the Top_Bar or submits the Start_Dialog, THE Web_App SHALL open the virtual windows as specs `virtual-light` and `virtual-phone` define, and the start request of 5.1 to 5.8 SHALL not change (from virtual-light).
 
 ### Requirement 6: Running popover
 
