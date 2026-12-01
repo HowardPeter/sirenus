@@ -59,7 +59,9 @@ interface Harness {
   push(type: "opened" | "closed"): void;
 }
 
-function mount(opts: { runs?: readonly DrillRun[]; isDemoUser?: boolean } = {}): Harness {
+function mount(
+  opts: { runs?: readonly DrillRun[]; isDemoUser?: boolean; startOk?: DrillRun; introAudio?: DrillSource["introAudio"] } = {},
+): Harness {
   const runs: Harness["runs"] = { current: opts.runs ?? [] };
   let listener: ((e: TimelineEvent) => void) | undefined;
   const data = {
@@ -73,13 +75,16 @@ function mount(opts: { runs?: readonly DrillRun[]; isDemoUser?: boolean } = {}):
   const listRuns = vi.fn(async () =>
     runs.current === "fail" ? fail("server") : { ok: true as const, value: runs.current },
   );
-  const start = vi.fn(async (_id: string): Promise<DrillResult<DrillRun>> => fail("server"));
+  const start = vi.fn(async (_id: string): Promise<DrillResult<DrillRun>> =>
+    opts.startOk ? { ok: true as const, value: opts.startOk } : fail("server"),
+  );
   const end = vi.fn(async (_id: string): Promise<DrillResult<DrillRun>> => fail("server"));
   const source: DrillSource = {
     listScenarios: async () => ({ ok: true as const, value: [scenario] }),
     listRuns,
     start,
     end,
+    ...(opts.introAudio ? { introAudio: opts.introAudio } : {}),
   };
   render(
     <MantineProvider>
@@ -138,6 +143,22 @@ describe("Drill_Control", () => {
 });
 
 describe("Start_Dialog", () => {
+  it("asks for the scenario intro after an accepted start, and not after a failed one (owner request)", async () => {
+    const introAudio = vi.fn(async () => undefined);
+    const ok = mount({ startOk: injecting, introAudio });
+    await openDialog(ok);
+    clickTid("drill-start-submit");
+    await waitFor(() => expect(introAudio).toHaveBeenCalledWith("s1"));
+    cleanup();
+
+    const failing = vi.fn(async () => undefined);
+    const h = mount({ introAudio: failing });
+    await openDialog(h);
+    clickTid("drill-start-submit");
+    await waitFor(() => expect(h.source.start).toHaveBeenCalled());
+    expect(failing).not.toHaveBeenCalled();
+  });
+
   it("shows the shared-demo line only for a Demo_User (4.6)", async () => {
     const h = mount({ isDemoUser: true });
     await openDialog(h);

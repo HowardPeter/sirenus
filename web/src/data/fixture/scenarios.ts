@@ -381,10 +381,12 @@ function plan(name: ScenarioName, now: number): Plan {
 }
 
 const DRILL_OFF: DrillConfigState = { status: "off" };
-const drillOn = (callMode: unknown = "real"): DrillConfigState => ({
+const drillOn = (callMode: unknown = "real", withPhone = false): DrillConfigState => ({
   status: "on",
   drillApiUrl: "https://drill.fixture.invalid",
   callMode,
+  // Phone_Available in fixture mode (virtual-phone 2.1, 2.2): shows the sidebar button and the start-dialog path.
+  ...(withPhone ? { operatorAudioUrl: "https://audio.fixture.invalid" } : {}),
 });
 
 /** The drill part of a Scenario: discovery result, scripted source, surface opened on load (design "Fixture mode"). */
@@ -408,9 +410,9 @@ function drillPlan(name: ScenarioName, now: number, live: { run: DrillRun | unde
   });
   switch (name) {
     case "drill-idle":
-      return { config: on(), source: createFixtureDrillSource() };
+      return { config: drillOn("real", true), source: createFixtureDrillSource() };
     case "drill-dialog-real":
-      return { config: on("real"), source: createFixtureDrillSource({ runs: [runs.doneSafety] }), initialOpen: dialog() };
+      return { config: drillOn("real", true), source: createFixtureDrillSource({ runs: [runs.doneSafety] }), initialOpen: dialog() };
     case "drill-dialog-stub":
       return { config: on("stub"), source: createFixtureDrillSource(), initialOpen: dialog() };
     case "drill-dialog-unknown-call":

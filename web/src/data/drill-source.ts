@@ -69,6 +69,11 @@ export interface DrillSource {
   start(scenarioId: string): Promise<DrillResult<DrillRun>>;
   /** Returns the current Run, also when it is already `recovering` or `done`. */
   end(runId: string): Promise<DrillResult<DrillRun>>;
+  /**
+   * Intro audio of a Drill_Scenario (`GET .../scenarios/{id}/intro`, audio/mpeg), or undefined on any
+   * failure. Optional: a source without it plays no intro (owner request, outside this spec).
+   */
+  introAudio?(scenarioId: string): Promise<Blob | undefined>;
 }
 
 const DrillSourceContext = createContext<DrillSource | undefined>(undefined);

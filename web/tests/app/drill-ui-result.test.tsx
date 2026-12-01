@@ -244,10 +244,10 @@ describe("Step_List and chip labels (3.9, 16.1, 16.6, 16.7, 16.10)", () => {
     expect(text("step-2")).toContain(drillText.steps.ackWaiting);
   });
 
-  it("step 3: 'Next: End fault' in the filled variant, step 3 never done (16.1, 16.6, 16.7)", async () => {
+  it("step 3: 'Next: press End fault' in the filled variant, step 3 never done (16.1, 16.6, 16.7)", async () => {
     mount(injecting, { incidents: [SUMMARY], timeline: [OPENED, ACKED] });
     await openRunning();
-    expect(text("drill-control-label")).toBe("Drill · The slow morning · Next: End fault");
+    expect(text("drill-control-label")).toBe("Drill · The slow morning · Next: press End fault");
     expect(screen.getByTestId("drill-control-running").getAttribute("data-filled")).toBe("true");
     expect(states()).toEqual(["done", "done", "current"]);
     expect(text("step-2")).toContain("Acknowledged (phone)");

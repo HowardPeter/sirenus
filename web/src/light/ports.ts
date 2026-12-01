@@ -24,7 +24,7 @@ export interface LightChannelPort {
 
 /** Light-window port: open the Light_Window and report a blocked popup (20.4, 20.5). */
 export interface LightWindowPort {
-  /** False while no Light_Window exists yet; the shell then disables its light button (control-room-ux 1.5, 1.6). */
+  /** False for the stand-in ports. The shell hides its light button by the Light_Flag, not by this (virtual-light 10.4). */
   readonly available: boolean;
   /** `blocked` when the browser refused the popup, so the notice shows (20.5). */
   open(): { readonly opened: boolean; readonly blocked: boolean };
@@ -68,6 +68,11 @@ export function useLightChannel(): LightChannelPort {
 
 export function useLightWindow(): LightWindowPort {
   return useLightPorts().window;
+}
+
+/** Like `useLightWindow`, but undefined without a provider (Drill_Control renders in tests without one). */
+export function useOptionalLightWindow(): LightWindowPort | undefined {
+  return useContext(LightPortsContext)?.window;
 }
 
 /** The light component slot as a component; clamps size to 24 to 32 px. */

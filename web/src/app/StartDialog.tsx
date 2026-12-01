@@ -3,13 +3,15 @@
  * requirements 4.2 to 4.7, 5.1 to 5.8, 10.1 to 10.4, 13.5). Presentation only: state, the scenario
  * cache and the start request come from the drill state provider.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMediaQuery } from "@mantine/hooks";
 import { Alert, Anchor, Button, Divider, Group, Modal, Radio, Skeleton, Stack, Text } from "@mantine/core";
 import { formatDuration, formatTime } from "../format";
 import { drillText, callNotice, labels } from "../text/ui-text";
 import { fill, isSettlingRun, settleReadyAt } from "../state/drill-cadence";
 import type { DrillErrorKind } from "../data/drill-source";
+import { isPhoneAvailable } from "../virtual-phone/availability";
+import { createPhoneWindowPort, PHONE_URL } from "../virtual-phone/window-port";
 import { drillAlertProps } from "./drill-alert";
 import { useDrillInitialOpen, useDrillState } from "./drill-state";
 
@@ -40,6 +42,11 @@ export function StartDialog({ opened, onClose, isDemoUser = false }: StartDialog
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [starting, setStarting] = useState(false);
   const [alertText, setAlertText] = useState<string | undefined>(undefined);
+  // "started": popup blocked, drill running, Start stays disabled. "failed": popup blocked and the start
+  // failed too; the notice still shows (virtual-phone 1.6) and Start stays enabled for a retry.
+  const [phoneBlocked, setPhoneBlocked] = useState<"none" | "started" | "failed">("none");
+  const phonePort = useMemo(() => createPhoneWindowPort(), []);
+  const phoneOn = isPhoneAvailable(drill.operatorAudioUrl);
   const aliveRef = useRef(true);
   const autoStart = useDrillInitialOpen()?.autoStart === true; // fixture mode only
   const autoStarted = useRef(false);
@@ -55,6 +62,7 @@ export function StartDialog({ opened, onClose, isDemoUser = false }: StartDialog
   useEffect(() => {
     if (opened) {
       setAlertText(undefined);
+      setPhoneBlocked("none");
       ensureScenarios();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,19 +73,27 @@ export function StartDialog({ opened, onClose, isDemoUser = false }: StartDialog
   const loading = scenarioState.status === "loading" || scenarioState.status === "idle";
   const settling = isSettlingRun(run);
   const readyAt = settling ? settleReadyAt(run) : undefined;
-  const canStart = selected !== undefined && !starting && !settling;
+  const canStart = selected !== undefined && !starting && !settling && phoneBlocked !== "started";
 
   const onStart = async () => {
-    if (selected === undefined || starting) return;
+    // First statement of the click, so the browser counts the popup as a gesture (virtual-phone 1.1, 1.8).
+    // Not Phone_Available: no open, the start behaves as before (10.8). A failed start keeps the window (1.9).
+    const blocked = phoneOn && selected !== undefined && !starting ? phonePort.open().blocked : false;
+    if (selected === undefined || starting || phoneBlocked === "started") return;
     setStarting(true);
     setAlertText(undefined);
+    setPhoneBlocked("none");
     const r = await drill.start(selected.id);
     if (!aliveRef.current) return;
     setStarting(false);
+    // Blocked popup: the dialog stays open so the notice with its link can be read (1.6); the start was sent (1.7)
+    // and Start stays disabled so the notice cannot invite a second start.
     if (r.ok) {
-      onClose();
-    } else if (r.error.kind !== "unauthorized") {
-      setAlertText(failureText(r.error.kind)); // unauthorized: the session notice says why
+      if (blocked) setPhoneBlocked("started");
+      else onClose();
+    } else {
+      if (blocked) setPhoneBlocked("failed");
+      if (r.error.kind !== "unauthorized") setAlertText(failureText(r.error.kind)); // unauthorized: the session notice says why
     }
   };
 
@@ -195,6 +211,15 @@ export function StartDialog({ opened, onClose, isDemoUser = false }: StartDialog
         {alertText !== undefined && (
           <Alert {...drillAlertProps} color="red" data-refusal="" p="xs" data-testid="drill-start-alert">
             {alertText}
+          </Alert>
+        )}
+
+        {phoneBlocked !== "none" && (
+          <Alert {...drillAlertProps} color="yellow" p="xs" role="alert" data-testid="drill-phone-blocked">
+            {phoneBlocked === "started" ? labels.phoneBlockedAfterStart : labels.phoneBlocked}{" "}
+            <Anchor href={PHONE_URL} target="_blank" rel="noopener" size="sm">
+              {labels.phoneBlockedLink}
+            </Anchor>
           </Alert>
         )}
 

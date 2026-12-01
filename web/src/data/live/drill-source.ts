@@ -87,7 +87,34 @@ export function createLiveDrillSource(options: LiveDrillSourceOptions): DrillSou
     return decode(raw.body);
   }
 
+  // Intro audio: binary, so not through `request`. One renewal on a 401, like `request`; any
+  // other failure gives undefined and never throws.
+  async function introOnce(path: string): Promise<Response | undefined> {
+    const token = options.session.getAccessToken();
+    const headers: Record<string, string> = { accept: "audio/mpeg" };
+    if (token !== null) headers["authorization"] = `Bearer ${token}`;
+    try {
+      return await fetchFn(`${base}${path}`, { method: "GET", headers });
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function introAudio(scenarioId: string): Promise<Blob | undefined> {
+    const path = `${DRILL_ROUTES}/scenarios/${encodeURIComponent(scenarioId)}/intro`;
+    let res = await introOnce(path);
+    if (res?.status === 401 && (await renewed())) res = await introOnce(path);
+    if (res === undefined || res.status < 200 || res.status >= 300) return undefined;
+    try {
+      const blob = await res.blob();
+      return blob.size > 0 ? blob : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   return {
+    introAudio,
     listScenarios: (): Promise<DrillResult<readonly DrillScenario[]>> =>
       request(`${DRILL_ROUTES}/scenarios`, "GET", undefined, decodeScenarios),
     listRuns: (query): Promise<DrillResult<readonly DrillRun[]>> =>

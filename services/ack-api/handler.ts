@@ -1,5 +1,5 @@
 // Ack API HTTP shell, see design.md "Ack API" status table. IAM auth is enforced by API Gateway (5.9).
-// A second route for signed-in web users carries JWT claims; it forces channel `web` (control-room-ui 11.2, 11.3, 11.8).
+// A second route for signed-in web users carries JWT claims; its body channel is absent, `web` or `phone` (control-room-ui 11.3, 11.12, 11.13).
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { logError, logInfo, logWarn } from "../shared/log";
 import type { AckChannel } from "../engine/table";
@@ -32,7 +32,7 @@ function hasJwtClaims(event: APIGatewayProxyEventV2): boolean {
 function parseRequest(
   event: APIGatewayProxyEventV2,
   jwt: boolean,
-): { incidentId: string; channel: AckChannel; hint?: TierHint; forced?: boolean } | undefined {
+): { incidentId: string; channel: AckChannel; hint?: TierHint } | undefined {
   if (event.body === undefined || event.body === null) return undefined;
   let text = event.body;
   if (event.isBase64Encoded) text = Buffer.from(text, "base64").toString("utf8");
@@ -46,13 +46,14 @@ function parseRequest(
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const { incidentId, channel, tier } = value as Record<string, unknown>;
   if (typeof incidentId !== "string" || !INCIDENT_ID.test(incidentId)) return undefined;
-  // JWT route: the body channel is ignored, even when present or invalid (11.3, 11.8).
-  if (!jwt && channel !== "web" && channel !== "phone") return undefined;
-  const resolved: AckChannel = jwt ? "web" : (channel as AckChannel);
-  const forced = jwt && "channel" in value;
-  if (!("tier" in value) || tier === undefined) return forced ? { incidentId, channel: resolved, forced } : { incidentId, channel: resolved };
+  // JWT route: absent or `web` records web, `phone` records phone, anything else is a client error (control-room-ui 11.3, 11.12, 11.13).
+  // IAM route: the body must carry `web` or `phone`.
+  const hasChannel = "channel" in value && channel !== undefined;
+  if (!(jwt && !hasChannel) && channel !== "web" && channel !== "phone") return undefined;
+  const resolved: AckChannel = jwt && !hasChannel ? "web" : (channel as AckChannel);
+  if (!("tier" in value) || tier === undefined) return { incidentId, channel: resolved };
   const hint: TierHint = tier === 1 || tier === 2 ? tier : "invalid";
-  return forced ? { incidentId, channel: resolved, hint, forced } : { incidentId, channel: resolved, hint };
+  return { incidentId, channel: resolved, hint };
 }
 
 export function createAckHandler(
@@ -61,7 +62,6 @@ export function createAckHandler(
   return async (event) => {
     const request = parseRequest(event, hasJwtClaims(event));
     if (request === undefined) return badRequest();
-    if (request.forced === true) logInfo("ack_channel_forced", { incidentId: request.incidentId });
     try {
       const outcome = request.hint === undefined
         ? await deps.recordAck(request.incidentId, request.channel)

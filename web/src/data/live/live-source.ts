@@ -148,6 +148,7 @@ export function createLiveSource(options: LiveSourceOptions): LiveSource {
     async ack(request): Promise<AckOutcome> {
       const body: Record<string, unknown> = { incidentId: request.incidentId };
       if (request.tier !== undefined) body["tier"] = request.tier;
+      if (request.channel !== undefined) body["channel"] = request.channel;
       const raw = await call(ACK_PATH, { method: "POST", body });
       if ("network" in raw) return { result: "error", error: { kind: "network" } };
       const reply = isRecord(raw.body) ? raw.body : {};

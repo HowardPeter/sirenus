@@ -40,10 +40,10 @@ function body(id: string, channel: unknown, t: number | undefined): Record<strin
   return b;
 }
 
-describe("Property 12: channel forcing on the JWT route", () => {
-  it("any body channel or none records `web` on the JWT route", async () => {
+describe("Property 12: channel on the JWT route", () => {
+  it("absent or `web` records `web` on the JWT route (Property 16 covers `phone` and invalid values)", async () => {
     await fc.assert(
-      fc.asyncProperty(incidentId, anyChannel, tier, async (id, channel, t) => {
+      fc.asyncProperty(incidentId, fc.constantFrom<unknown>("web", undefined), tier, async (id, channel, t) => {
         const { handle, recordAck } = build();
         const res = (await handle(event(body(id, channel, t), true))) as { statusCode: number };
         expect(res.statusCode).toBe(200);

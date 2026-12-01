@@ -91,3 +91,13 @@ if (typeof window !== "undefined") {
     globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
   }
 }
+
+// jsdom has no Web Locks. Phone_Available checks for them (a phone without a relay can never ring),
+// so install a stub that never grants: the relay stays idle unless a test installs its own fake.
+if (typeof navigator !== "undefined" && !("locks" in navigator)) {
+  const request = (_name: string, options: { signal?: AbortSignal }, _cb: () => Promise<void>) =>
+    new Promise<never>((_resolve, reject) => {
+      options.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    });
+  Object.defineProperty(navigator, "locks", { value: { request }, configurable: true });
+}

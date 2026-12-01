@@ -8,6 +8,7 @@ import {
   getPageAlarmStates,
   getSafetyAlarmState,
   parsePageAlarms,
+  setPageAlarmOk,
   type AlarmState,
 } from "./drill/alarms.js";
 import { cleanup } from "./drill/cleanup.js";
@@ -46,6 +47,11 @@ export interface WorkerDeps {
   /** State of every page alarm, by key. */
   pageAlarms: () => Promise<Record<string, AlarmState>>;
   safetyAlarm: () => Promise<AlarmState>;
+  /**
+   * Fast settle (owner request, demo only): set the run's page alarm to OK after its fault was
+   * removed. Best effort; absent means wait for the alarm as before.
+   */
+  pageAlarmOk?: (scenarioId: string, runId: string) => Promise<void>;
   now?: () => Date;
   log?: (msg: string, fields: Record<string, unknown>) => void;
 }
@@ -88,7 +94,16 @@ export function createWorker(deps: WorkerDeps) {
     }
     let next = withEndReason(run, reason);
     if (run.phase === "injecting") next = { ...next, faultEndedAt: now.toISOString() };
-    return save(run, enterPhase(next, "recovering", now), "tick");
+    const phase = await save(run, enterPhase(next, "recovering", now), "tick");
+    if (run.phase === "injecting" && deps.pageAlarmOk) {
+      try {
+        await deps.pageAlarmOk(run.scenarioId, run.sk);
+        log("page_alarm_ok", { runId: run.sk });
+      } catch (err) {
+        log("page_alarm_ok_failed", { runId: run.sk, error: err instanceof Error ? err.name : String(err) });
+      }
+    }
+    return phase;
   };
 
   return {
@@ -216,6 +231,12 @@ function wire(): ReturnType<typeof createWorker> {
     kickLoadgen: loadgenKickFromEnv(),
     pageAlarms: () => getPageAlarmStates(alarms),
     safetyAlarm: () => getSafetyAlarmState(),
+    pageAlarmOk: async (scenarioId, runId) => {
+      const key = getScenario(scenarioId)?.pageAlarm;
+      const alarm = key === undefined ? undefined : alarms[key];
+      if (alarm === undefined) throw new Error("no page alarm for scenario");
+      await setPageAlarmOk(alarm.name, runId);
+    },
     log: (msg, fields) => console.log(JSON.stringify({ msg, ...fields })),
   });
 }

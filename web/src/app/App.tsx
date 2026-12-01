@@ -19,6 +19,7 @@ import { ConfigErrorScreen } from "./ConfigErrorScreen";
 import { Providers } from "./Providers";
 import { LiveStateProvider, useLiveState } from "./live-state";
 import { DrillInitialOpenContext, DrillStateProvider, type DrillInitialOpen, type DrillStateProviderProps } from "./drill-state";
+import { PhoneRelayHost } from "../virtual-phone/RelayHost";
 import { Shell } from "./Shell";
 import { SignInRequiredScreen } from "./SignInRequiredScreen";
 import { RouterProvider, useRouter } from "./router";
@@ -79,6 +80,7 @@ function ShellWithLevel(props: {
       {...(props.drill?.loadConfig ? { loadConfig: props.drill.loadConfig } : {})}
       {...(props.drill?.createSource ? { createSource: props.drill.createSource } : {})}
     >
+    <PhoneRelayHost session={props.session} />
     <Shell
       level={live.level}
       sessionStatus={sessionState.status}

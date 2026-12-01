@@ -23,6 +23,13 @@ function toExperiment(e: FisExperimentLike | undefined): FisExperiment {
 
 type Send = (command: unknown) => Promise<any>;
 
+/** StopExperiment on an experiment that already ended: `ValidationException ... in final state`. */
+export function isAlreadyFinal(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const e = err as { name?: unknown; message?: unknown };
+  return e.name === "ValidationException" && typeof e.message === "string" && /final state/i.test(e.message);
+}
+
 export function createFisApi(client: { send: Send } = new FisClient({}) as unknown as { send: Send }): FisApi {
   const send: Send = (c) => client.send(c);
   return {
@@ -31,7 +38,14 @@ export function createFisApi(client: { send: Send } = new FisClient({}) as unkno
       return toExperiment(out.experiment);
     },
     async stopExperiment(id) {
-      await send(new StopExperimentCommand({ id }));
+      try {
+        await send(new StopExperimentCommand({ id }));
+      } catch (err) {
+        // FIS may stop it between our read and our stop (e.g. its own stop condition, the safety
+        // alarm): the fault is already gone, which is what we wanted. Not a worker error.
+        if (isAlreadyFinal(err)) return;
+        throw err;
+      }
     },
     async getExperiment(id) {
       const out = await send(new GetExperimentCommand({ id }));

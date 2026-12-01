@@ -47,6 +47,7 @@ import {
   type DrillStepState,
 } from "../state/drill-cadence";
 import { useOptionalLiveState, type LiveState } from "./live-state";
+import { introPlayer } from "./intro-player";
 
 export type DrillScenarioState =
   | { readonly status: "idle" }
@@ -59,6 +60,8 @@ export interface DrillState {
   readonly on: boolean;
   /** `callMode` as read; map it with `callNotice` (1.7). */
   readonly callMode: unknown;
+  /** Valid https Audio_Url from the Drill_Config; undefined when missing or invalid (virtual-phone 2.2). */
+  readonly operatorAudioUrl?: string | undefined;
   /** Latest Run; undefined when none or before the first read has finished. */
   readonly run: DrillRun | undefined;
   /** The Drill_Scenarios once loaded, else undefined. */
@@ -261,6 +264,7 @@ export function DrillStateProvider(props: DrillStateProviderProps) {
   const on = config?.status === "on";
   const drillApiUrl = config?.status === "on" ? config.drillApiUrl : undefined;
   const callMode = config?.status === "on" ? config.callMode : undefined;
+  const operatorAudioUrl = config?.status === "on" ? config.operatorAudioUrl : undefined;
 
   // The DrillSource exists only while Drill_On (1.6).
   const source = useMemo<DrillSource | undefined>(() => {
@@ -452,6 +456,10 @@ export function DrillStateProvider(props: DrillStateProviderProps) {
       if (r.ok && aliveRef.current) {
         applyRun(r.value);
         void read();
+        // Scenario intro, once per accepted start (owner request, outside this spec).
+        void src.introAudio?.(scenarioId).then((blob) => {
+          if (blob !== undefined) introPlayer.play(blob);
+        });
       }
       return r;
     },
@@ -475,6 +483,7 @@ export function DrillStateProvider(props: DrillStateProviderProps) {
   const value: DrillState = {
     on,
     callMode,
+    operatorAudioUrl,
     run,
     scenarios: scenarioState.status === "loaded" ? scenarioState.scenarios : undefined,
     scenarioState,

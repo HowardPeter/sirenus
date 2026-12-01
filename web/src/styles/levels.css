@@ -78,6 +78,36 @@
   --log-muted: #9aa3ad;
   --mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+/* Inline light: a static dot in the beacon colours; the size is set by data-size (24 to 32 px). */
+:root {
+  --light-0: #2e9e5b;
+  --light-1: #d9b21f;
+  --light-2: #d93a2f;
+  --light-3: #8b1a1a;
+  --light-no-data: #6b7280;
+  --light-offline: #374151;
+}
+.cr-inline-light {
+  display: inline-block;
+  border-radius: 50%;
+  width: 1.75rem;
+  height: 1.75rem;
+  background-color: var(--light-no-data);
+}
+.cr-inline-light[data-display-state="0"] { background-color: var(--light-0); }
+.cr-inline-light[data-display-state="1"] { background-color: var(--light-1); }
+.cr-inline-light[data-display-state="2"] { background-color: var(--light-2); }
+.cr-inline-light[data-display-state="3"] { background-color: var(--light-3); }
+.cr-inline-light[data-display-state="offline"] { background-color: var(--light-offline); }
+.cr-inline-light[data-size="24"] { width: 24px; height: 24px; }
+.cr-inline-light[data-size="25"] { width: 25px; height: 25px; }
+.cr-inline-light[data-size="26"] { width: 26px; height: 26px; }
+.cr-inline-light[data-size="27"] { width: 27px; height: 27px; }
+.cr-inline-light[data-size="28"] { width: 28px; height: 28px; }
+.cr-inline-light[data-size="29"] { width: 29px; height: 29px; }
+.cr-inline-light[data-size="30"] { width: 30px; height: 30px; }
+.cr-inline-light[data-size="31"] { width: 31px; height: 31px; }
+.cr-inline-light[data-size="32"] { width: 32px; height: 32px; }
 /* Everything is sized in rem: 110% makes every component about 10% larger, as in the wireframe proportions. */
 html {
   font-size: 110%;

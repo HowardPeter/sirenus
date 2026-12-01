@@ -1,4 +1,4 @@
-import { CloudWatchClient, DescribeAlarmsCommand } from "@aws-sdk/client-cloudwatch";
+import { CloudWatchClient, DescribeAlarmsCommand, SetAlarmStateCommand } from "@aws-sdk/client-cloudwatch";
 
 export type AlarmState = "OK" | "ALARM" | "INSUFFICIENT_DATA";
 
@@ -114,4 +114,27 @@ export async function getPageAlarmStates(
 /** Safety alarm named by `SAFETY_ALARM_NAME`. */
 export function getSafetyAlarmState(reader?: AlarmReader): Promise<AlarmState> {
   return getAlarmState(requireEnv("SAFETY_ALARM_NAME"), reader);
+}
+
+/**
+ * Fast settle (owner request, demo only): once the drill removed its fault, set the scenario's
+ * page alarm (a composite) to OK at once instead of waiting minutes for the metric windows to
+ * clear. The core then gets the normal OK event and closes the incident. The child alarms keep
+ * their real state; the composite re-evaluates on their next change, and with the fault gone
+ * that change is towards OK.
+ */
+export async function setPageAlarmOk(
+  alarmName: string,
+  runId: string,
+  sender: { send(command: SetAlarmStateCommand): Promise<unknown> } = client() as unknown as {
+    send(command: SetAlarmStateCommand): Promise<unknown>;
+  },
+): Promise<void> {
+  await sender.send(
+    new SetAlarmStateCommand({
+      AlarmName: alarmName,
+      StateValue: "OK",
+      StateReason: `Sirenus drill ${runId} removed its fault (fast settle).`,
+    }),
+  );
 }

@@ -133,7 +133,8 @@ export interface DataSource {
   /** `refresh` asks for a rebuild; the server bounds it to one per 30 s (8.4). */
   getContext(incidentId: string, options?: { refresh?: boolean }): Promise<DataResult<ContextReply>>;
   getReview(query?: { limit?: number }): Promise<DataResult<Review>>;
-  ack(request: { incidentId: string; tier?: Tier }): Promise<AckOutcome>;
+  /** `channel` is sent only when set; the Ack button leaves it out (virtual-phone 8.10). */
+  ack(request: { incidentId: string; tier?: Tier; channel?: AckChannel }): Promise<AckOutcome>;
   /** Every Timeline_Event pushed after the source parsed it (10.12, 10.13). */
   subscribeEvents(listener: (event: TimelineEvent) => void): Unsubscribe;
   /** Current socket state; compatible with `useSyncExternalStore`. */

@@ -31,16 +31,23 @@ describe("ack handler, JWT route", () => {
     expect(recordAck).toHaveBeenCalledWith("inc-1", "web");
   });
 
-  it("passes an optional tier to the ack and still forces web (11.3)", async () => {
+  it("passes an optional tier to the ack and records web", async () => {
     const { handle, recordAck } = handlerFor({ result: "acked", tier: 2, channel: "web" });
     await handle(jwtEvent({ incidentId: "inc-1", tier: 2 }));
     expect(recordAck).toHaveBeenCalledWith("inc-1", "web", 2);
   });
 
-  it("ignores a body channel of phone", async () => {
-    const { handle, recordAck } = handlerFor({ result: "acked", tier: 1, channel: "web" });
+  it("records a body channel of phone as phone (11.12)", async () => {
+    const { handle, recordAck } = handlerFor({ result: "acked", tier: 1, channel: "phone" });
     await handle(jwtEvent({ incidentId: "inc-1", channel: "phone" }));
-    expect(recordAck).toHaveBeenCalledWith("inc-1", "web");
+    expect(recordAck).toHaveBeenCalledWith("inc-1", "phone");
+  });
+
+  it("answers 400 for any other body channel (11.13)", async () => {
+    const { handle, recordAck } = handlerFor({ result: "acked", tier: 1, channel: "web" });
+    const res = (await handle(jwtEvent({ incidentId: "inc-1", channel: "sms" }))) as Reply;
+    expect(res.statusCode).toBe(400);
+    expect(recordAck).not.toHaveBeenCalled();
   });
 
   it("a second ack gets the existing already_acked reply with the first ack's data (11.6)", async () => {

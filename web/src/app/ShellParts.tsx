@@ -5,11 +5,11 @@
  * passes in everything these parts show.
  */
 import type { ComponentPropsWithRef, ReactNode } from "react";
-import { Avatar, Badge, Box, Group, Menu, NavLink, Stack, Text, Title, Tooltip, UnstyledButton, VisuallyHidden } from "@mantine/core";
+import { Avatar, Badge, Box, Group, Menu, NavLink, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import type { ConnectionStatus } from "../data/data-source";
 import { formatDuration, formatTime } from "../format";
 import { fillTemplate, labels } from "../text/ui-text";
-import { IncidentIcon, LightIcon, MoreIcon, OverviewIcon, ReviewIcon } from "./nav-icons";
+import { IncidentIcon, LightIcon, MoreIcon, OverviewIcon, PhoneIcon, ReviewIcon } from "./nav-icons";
 import { Link } from "./router";
 
 const NAV_ICONS: Record<NavKey, ReactNode> = {
@@ -78,37 +78,43 @@ function NavLinks(props: { items: readonly NavItem[]; active: NavKey; short: boo
 
 export interface LightButtonProps {
   readonly label: string;
-  readonly available: boolean;
   readonly onOpen: () => void;
-  /** Show the hint as visible text; the Rail has no room and keeps it for assistive tech only. */
+  /** Sidebar row (true) or Rail item (false). */
   readonly visibleHint: boolean;
 }
 
 /**
- * Disabled with its hint while the port reports no window (1.5); enabled otherwise (1.6). A quiet row
- * with a light icon (wireframe 2a), or icon above a short label in the Rail (2c). The hint is a tooltip
- * and the button's accessible description; `visibleHint` is kept for the callers but the hint is never
- * a visible line under the button (wireframe 2a).
+ * Opens or fronts the Light_Window (3.1, 3.2). The Shell renders it only while the Light_Flag is on, so
+ * there is no disabled state (10.4). A quiet row with a light icon (wireframe 2a), or icon above a short
+ * label in the Rail (2c).
  */
 export function LightButton(props: LightButtonProps) {
-  const hintId = props.visibleHint ? "light-hint" : "light-hint-rail";
   return (
-    <>
-      <Tooltip label={labels.lightUnavailable} disabled={props.available} position="right" withinPortal>
-        <UnstyledButton
-          className={props.visibleHint ? "cr-light-row" : "cr-rail-item"}
-          disabled={!props.available}
-          data-disabled={props.available ? undefined : "true"}
-          aria-describedby={props.available ? undefined : hintId}
-          onClick={props.onOpen}
-          data-testid="light-button"
-        >
-          <LightIcon />
-          <span>{props.label}</span>
-        </UnstyledButton>
-      </Tooltip>
-      {!props.available && <VisuallyHidden id={hintId}>{labels.lightUnavailable}</VisuallyHidden>}
-    </>
+    <UnstyledButton
+      className={props.visibleHint ? "cr-light-row" : "cr-rail-item"}
+      onClick={props.onOpen}
+      data-testid="light-button"
+    >
+      <LightIcon />
+      <span>{props.label}</span>
+    </UnstyledButton>
+  );
+}
+
+/**
+ * Opens or fronts the Phone_Window (virtual-phone 2.1). Rendered only while Phone_Available (2.2).
+ * Sidebar row by default; `short` renders the Rail item, so the button stays at level 3.
+ */
+export function PhoneButton(props: { readonly onOpen: () => void; readonly short?: boolean }) {
+  return (
+    <UnstyledButton
+      className={props.short ? "cr-rail-item" : "cr-light-row"}
+      onClick={props.onOpen}
+      data-testid="phone-button"
+    >
+      <PhoneIcon />
+      <span>{props.short ? labels.phoneShort : labels.openPhone}</span>
+    </UnstyledButton>
   );
 }
 
@@ -116,7 +122,7 @@ export interface UserMenuProps {
   readonly displayName: string;
   readonly onSignOut: () => void;
   /** Phone only: adds the "Shared demo" badge and "Open virtual light" (5.2). */
-  readonly phone?: { readonly isDemoUser: boolean; readonly lightAvailable: boolean; readonly onOpenLight: () => void };
+  readonly phone?: { readonly isDemoUser: boolean; readonly onOpenLight?: () => void };
   readonly children: ReactNode;
 }
 
@@ -132,18 +138,7 @@ export function UserMenu(props: UserMenuProps) {
             <Badge color="gray">{labels.demoBadge}</Badge>
           </Group>
         )}
-        {props.phone && (
-          <>
-            <Menu.Item disabled={!props.phone.lightAvailable} onClick={props.phone.onOpenLight}>
-              {labels.openLight}
-            </Menu.Item>
-            {!props.phone.lightAvailable && (
-              <Text size="xs" c="dimmed" px="sm" pb="xs">
-                {labels.lightUnavailable}
-              </Text>
-            )}
-          </>
-        )}
+        {props.phone?.onOpenLight && <Menu.Item onClick={props.phone.onOpenLight}>{labels.openLight}</Menu.Item>}
         <Menu.Item onClick={props.onSignOut} data-testid="sign-out">
           {labels.signOut}
         </Menu.Item>
@@ -170,7 +165,10 @@ export interface SidebarProps {
   readonly items: readonly NavItem[];
   readonly active: NavKey;
   readonly system: SystemFacts;
-  readonly light: Omit<LightButtonProps, "label" | "visibleHint">;
+  /** Absent while the Light_Flag is off: no button (10.4). */
+  readonly light?: Omit<LightButtonProps, "label" | "visibleHint">;
+  /** Absent unless Phone_Available: no button (virtual-phone 2.2). */
+  readonly onOpenPhone?: () => void;
   readonly displayName: string;
   readonly isDemoUser: boolean;
   readonly onSignOut: () => void;
@@ -220,7 +218,12 @@ export function Sidebar(props: SidebarProps) {
           )}
         </Box>
       </Stack>
-      <LightButton {...props.light} label={labels.openLight} visibleHint />
+      {(props.light || props.onOpenPhone) && (
+        <Stack gap={0} data-testid="open-windows">
+          {props.light && <LightButton {...props.light} label={labels.openLight} visibleHint />}
+          {props.onOpenPhone && <PhoneButton onOpen={props.onOpenPhone} />}
+        </Stack>
+      )}
       <div className="cr-grow" />
       <UserMenu displayName={props.displayName} onSignOut={props.onSignOut}>
         <UnstyledButton data-testid="user-menu" className="cr-user-row">
@@ -249,7 +252,10 @@ export function Sidebar(props: SidebarProps) {
 export interface RailProps {
   readonly items: readonly NavItem[];
   readonly active: NavKey;
-  readonly light: Omit<LightButtonProps, "label" | "visibleHint">;
+  /** Absent while the Light_Flag is off: no button (10.4). */
+  readonly light?: Omit<LightButtonProps, "label" | "visibleHint">;
+  /** Absent unless Phone_Available: no button (virtual-phone 2.2). */
+  readonly onOpenPhone?: () => void;
   readonly displayName: string;
   readonly onSignOut: () => void;
 }
@@ -262,7 +268,8 @@ export function Rail(props: RailProps) {
       <nav>
         <NavLinks items={props.items} active={props.active} short />
       </nav>
-      <LightButton {...props.light} label={labels.lightShort} visibleHint={false} />
+      {props.light && <LightButton {...props.light} label={labels.lightShort} visibleHint={false} />}
+      {props.onOpenPhone && <PhoneButton onOpen={props.onOpenPhone} short />}
       <div className="cr-grow" />
       <UserMenu displayName={props.displayName} onSignOut={props.onSignOut}>
         <UserAvatarButton displayName={props.displayName} />

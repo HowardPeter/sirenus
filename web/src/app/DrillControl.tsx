@@ -9,6 +9,8 @@ import { Button, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { drillChip, fill, isActiveRun, resultReasonLabel, showResultChip } from "../state/drill-cadence";
+import { isVirtualLightEnabled } from "../light/virtual-flag";
+import { useOptionalLightWindow } from "../light/ports";
 import { drillText } from "../text/ui-text";
 import { useDrillInitialOpen, useDrillState, useDrillStep } from "./drill-state";
 import { ResultPopover } from "./ResultPopover";
@@ -29,7 +31,14 @@ function useNow(intervalMs: number, enabled: boolean): number {
   return now;
 }
 
-export function DrillControl({ isDemoUser = false }: { readonly isDemoUser?: boolean } = {}) {
+export interface DrillControlProps {
+  readonly isDemoUser?: boolean;
+  /** Receives the Light_Window open result so the Shell can show its notice (7.5); absent: result unused. */
+  readonly onLightOpen?: (result: { readonly opened: boolean; readonly blocked: boolean }) => void;
+}
+
+export function DrillControl({ isDemoUser = false, onLightOpen }: DrillControlProps = {}) {
+  const lightWindow = useOptionalLightWindow();
   const drill = useDrillState();
   const { run, scenarios, ensureScenarios, dismissedRunIds, dismissResult, setDialogOpen: reportDialogOpen } = drill;
   const { incident } = useDrillStep();
@@ -98,6 +107,9 @@ export function DrillControl({ isDemoUser = false }: { readonly isDemoUser?: boo
   );
 
   const openDialog = () => {
+    // First statement of the click: the browser counts a popup only inside the gesture (7.1, 7.3).
+    // Flag off: no open (10.4). The window stays open if the drill start later fails (7.5).
+    if (lightWindow !== undefined && isVirtualLightEnabled()) onLightOpen?.(lightWindow.open());
     ensureScenarios(); // 4.1
     setResultOpen(false);
     setDialogOpen(true);

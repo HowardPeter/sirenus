@@ -64,6 +64,20 @@ export const labels = {
   openLight: "Open virtual light",
   popupBlocked:
     "The browser blocked the virtual light window. Allow pop-ups and try again.",
+  popupBlockedLink: "Open the virtual light in a tab",
+  lightOpened: "The virtual light opened in its own window.",
+  keepVirtualOpen: "For the best experience, keep the virtual light and the virtual phone open.",
+  sirenWhileRemoving: "Removing the fault. The alarm stops in a few seconds.",
+  sirenAfterAck: "Incident acknowledged. The alarm stops in a few seconds.",
+  introPlaying: "Playing the scenario intro.",
+  introStop: "Stop",
+  openPhone: "Open virtual phone",
+  phoneBlocked:
+    "The browser blocked the virtual phone window. Allow pop-ups and try again.",
+  phoneBlockedAfterStart:
+    "The drill has started, but the browser blocked the virtual phone window. Use the phone button in the side panel, or open it in a tab.",
+  phoneBlockedLink: "Open the virtual phone in a tab",
+  phoneOpened: "The virtual phone opened in its own window.",
   mtta: "MTTA",
   mttr: "MTTR",
   avgMtta: "Average MTTA",
@@ -86,7 +100,7 @@ export const labels = {
   confirm: "Got it",
   reviewShort: "Review",
   lightShort: "Light",
-  lightUnavailable: "Virtual light is not available yet",
+  phoneShort: "Phone",
   linkLive: "Live",
   linkConnecting: "Connecting",
   linkOffline: "Offline",
@@ -219,7 +233,7 @@ export const drillText = {
   chipLabels: {
     waitingForAlarm: "Waiting for alarm",
     acknowledge: "Acknowledge",
-    nextEndFault: "Next: End fault",
+    nextEndFault: "Next: press End fault",
     endingFault: "Ending fault",
     endingFaultShort: "Drill · Ending fault",
   },
@@ -288,7 +302,7 @@ export const drillText = {
     "The last drill is settling: CloudWatch is waiting to see checkout healthy again. Next drill from {time}.",
   endFault: "End fault",
   endFaultNote:
-    "End fault stands for your fix. The drill ends in a few seconds; the incident closes by itself when the alarm returns to OK, about 3 to 4 minutes later.",
+    "Press End fault when you are ready: it stands for your fix. The drill ends and the incident closes in a few seconds.",
   ending: "Ending…",
   endingFault: "Ending the fault…",
   endFailed: "Could not end the fault. Try again.",

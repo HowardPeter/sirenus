@@ -9,7 +9,13 @@ export const DRILL_CONFIG_PATH = "/drill.json";
 
 export type DrillConfigState =
   | { readonly status: "off" }
-  | { readonly status: "on"; readonly drillApiUrl: string; readonly callMode: unknown };
+  | {
+      readonly status: "on";
+      readonly drillApiUrl: string;
+      readonly callMode: unknown;
+      /** Present only when the file carries a valid https value (virtual-phone 2.2, 10.8). */
+      readonly operatorAudioUrl?: string;
+    };
 
 const OFF: DrillConfigState = { status: "off" };
 
@@ -34,7 +40,9 @@ export function parseDrillConfig(text: string): DrillConfigState {
   if (typeof json !== "object" || json === null || Array.isArray(json)) return OFF;
   const record = json as Record<string, unknown>;
   if (!isHttps(record.drillApiUrl)) return OFF;
-  return { status: "on", drillApiUrl: record.drillApiUrl, callMode: record.callMode };
+  // A missing or invalid `operatorAudioUrl` only means "phone unavailable"; the drill stays on.
+  const base = { status: "on", drillApiUrl: record.drillApiUrl, callMode: record.callMode } as const;
+  return isHttps(record.operatorAudioUrl) ? { ...base, operatorAudioUrl: record.operatorAudioUrl } : base;
 }
 
 /** One request, no retry (1.1). */

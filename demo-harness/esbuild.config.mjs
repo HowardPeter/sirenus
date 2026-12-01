@@ -52,3 +52,21 @@ await build({
   },
   logLevel: "info",
 });
+
+// Audio_Handler of the virtual phone: its own bundle so the M1 and drill bundles stay unchanged.
+// Imports services/shared/operator-script and operator-voice (pure modules) only.
+await build({
+  entryPoints: {
+    "operator-audio": "src/operator-audio.ts",
+  },
+  outdir: "dist",
+  outExtension: { ".js": ".mjs" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+  banner: {
+    js: "import { createRequire as __createRequire } from 'module'; const require = __createRequire(import.meta.url);",
+  },
+  logLevel: "info",
+});

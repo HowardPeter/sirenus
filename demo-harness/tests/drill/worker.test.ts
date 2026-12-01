@@ -15,7 +15,7 @@ const at = (s: number) => new Date(T0.getTime() + s * 1000);
 /** Fault start: the first tick at the warm-up (3.2). */
 const INJ = 3;
 
-async function setup(opts: { kick?: () => Promise<void> } = {}) {
+async function setup(opts: { kick?: () => Promise<void>; pageAlarmOk?: (scenarioId: string, runId: string) => Promise<void> } = {}) {
   const table = createFakeTable();
   const store: StoreCtx = { client: table, table: "drill" };
   await putRun(
@@ -58,6 +58,7 @@ async function setup(opts: { kick?: () => Promise<void> } = {}) {
       return { errors: s.page, latency: s.latency };
     },
     safetyAlarm: async () => s.safety,
+    ...(opts.pageAlarmOk ? { pageAlarmOk: opts.pageAlarmOk } : {}),
     now: () => s.clock,
     log: (msg) => void s.logs.push(msg),
   });
@@ -133,6 +134,37 @@ describe("drill worker", () => {
     expect(c.s.alarmReads).toBe(0);
     expect(c.s.loadgen).toEqual(["on"]);
     expect(await getLiveLock(c.store, at(INJ + MAX + 3))).not.toBeNull();
+  });
+
+  it("fast settle: sets the page alarm OK once, after the fault is removed", async () => {
+    const calls: string[] = [];
+    const c = await setup({ pageAlarmOk: async (sc, run) => void calls.push(`${sc}:${run}`) });
+    await toInjecting(c);
+    expect(calls).toEqual([]);
+    expect((await c.tickAt(INJ + MAX)).phase).toBe("recovering");
+    expect(c.s.faultCalls).toContain("remove");
+    expect(calls).toEqual(["s1:run-1"]);
+    expect(c.s.logs).toContain("page_alarm_ok");
+  });
+
+  it("fast settle failing is logged and does not fail the run", async () => {
+    const c = await setup({
+      pageAlarmOk: async () => {
+        throw Object.assign(new Error("denied"), { name: "AccessDenied" });
+      },
+    });
+    await toInjecting(c);
+    expect((await c.tickAt(INJ + MAX)).phase).toBe("recovering");
+    expect(c.s.logs).toContain("page_alarm_ok_failed");
+  });
+
+  it("fast settle is not called when End fault comes in warming (no fault to remove)", async () => {
+    const calls: string[] = [];
+    const c = await setup({ pageAlarmOk: async () => void calls.push("ok") });
+    await c.worker.begin(RUN);
+    await requestEnd(c.store, RUN, at(1));
+    await c.tickAt(2);
+    expect(calls).toEqual([]);
   });
 
   describe("settle", () => {
