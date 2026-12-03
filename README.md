@@ -1,93 +1,138 @@
 # Sirenus
 
-AWS incident alerting that is hard to sleep through. When an alarm fires, Sirenus lights a physical beacon and phones the on-call. If nobody acknowledges, it escalates to the next person.
+**AWS incident alerting that is hard to sleep through.**
 
-Built for the Kiroween 2026 hackathon. Under active development.
+When an AWS alarm fires, Sirenus turns on a beacon light and phones the on-call engineer. If nobody acknowledges in time, it calls the next person. You can watch the whole incident live in a dark control room. Nightmare Drill lets you break a demo app on purpose and measure how fast your team responds.
+
+Built for the Kiroween 2026 hackathon. MIT licensed.
+
+## How it works
+
+1. **Something breaks.** Either a real incident, or AWS FIS injects a fault into the system while load keeps flowing.
+2. **The alarm fires.** A burn-rate alarm goes to ALARM. The light turns yellow, then red.
+3. **Sirenus pages.** Step Functions opens an incident, sets the light to red, and *The Operator* (a Polly voice) calls the primary on-call.
+4. **Nobody answers.** When the wait runs out, Sirenus calls the secondary and the control room goes to level 3.
+5. **Someone presses 1.** Escalation stops. The timeline records who acked, when, and from where (phone or web).
+6. **The on-call investigates.** The incident page shows the timeline, error logs and recent CloudTrail events. The fix happens on your own system; Sirenus has no runbook.
+7. **The alarm returns to OK.** The incident closes, the light turns green, and MTTA/MTTR are recorded.
 
 ## Features
 
-- **Burn-rate detection:** CloudWatch alarms over two windows combine into a single page point, and an alarm with an open incident doesn't page again.
-- **Phone calls:** a Polly voice, The Operator, calls the on-call. Press 1 to acknowledge or 9 to replay.
-- **Automatic escalation:** with no ack before the timeout, the call moves from primary to secondary.
-- **Beacon:** an ESP32 LED light shows the current severity, and a virtual copy runs on the web.
-- **Control room:** a realtime dashboard with the incident timeline, error logs, recent CloudTrail events and MTTA/MTTR. Fixing the cause stays on your own system; Sirenus closes the incident when the alarm returns to OK.
-- **Nightmare Drill:** injects faults with AWS FIS and scores how fast people respond.
-
-Every effect is driven by burn rate and time without an ack. Nothing is random.
+- **Burn-rate detection.** CloudWatch alarms over two windows combine into one composite page alarm. An alarm that already has an open incident doesn't page again.
+- **The Operator.** A deep Polly voice reads the severity, a one-line summary and the time elapsed. Press **1** to acknowledge or **9** to replay. Real calls go through Amazon Connect when `call_mode = "real"`. The default, `stub`, places no real call.
+- **Automatic escalation.** Step Functions waits for an ack on a task token, one wait per tier (30 s each by default), then moves from tier 1 (primary) to tier 2 (secondary).
+- **Physical beacon.** An ESP32 drives a WS2812B LED strip, or a single RGB LED with an optional buzzer. It gets its level over MQTT from AWS IoT Core and picks it up again from a retained message after a power cycle.
+- **Control room.** A realtime dark dashboard: overview, incident timeline, error logs, recent CloudTrail events, an Ack button with a countdown, and a review screen with MTTA/MTTR.
 
 ### Severity levels
 
-| Level | When | Beacon | Call |
+| Level | When | Beacon / virtual light | Sound (siren or buzzer) | Call |
+| --- | --- | --- | --- | --- |
+| 0 Quiet | SLOs fine | Green | — | — |
+| 1 Whisper | Burn rate rising | Yellow, slow breathe | — | — |
+| 2 Awake | Page threshold crossed | Red blink, 1 per second | First 30 s | Primary |
+| 3 Lost control | No ack after the tier 1 wait | Red fast blink, about 3 per second | First 60 s | Secondary |
+
+The virtual light also has two non-level states: **no data** (a dim white flash) and **offline** (blue, on and off). The beacon never flashes more than 3 times per second, and the control room screen never flashes.
+
+### Drill scenarios
+
+| Scenario | Inspired by | Fault (AWS FIS, checkout Lambda) | Pages on |
 | --- | --- | --- | --- |
-| 0 Quiet | SLOs fine | Green | — |
-| 1 Whisper | Burn rate rising | Yellow, slow breathe | — |
-| 2 Awake | Page threshold crossed | Red blink | Primary |
-| 3 Lost control | No ack after timeout | Red fast blink | Secondary |
+| The Regex | Cloudflare outage, 2019-07-02 | Every call fails | 5xx error rate |
+| The Slow Morning | Slack outage, 2021-01-04 | Every call slowed by 1.5 s | p99 latency |
+
+Each drill runs for at most 5 minutes. The Operator opens with a short retelling of the original story. To stop a drill early, click **End fault** in the control room.
 
 ## Architecture
 
 ```text
-Monitored app -> CloudWatch alarms -> composite alarm
+FIS / fault switch -> demo app (API Gateway + Lambda + Supabase)       [demo plugin]
+  -> CloudWatch alarms -> composite page alarm
   -> EventBridge (ALARM / OK)
-  -> adapter Lambda -> incident event
-  -> Step Functions
-       |-> IoT Core -> beacon + virtual light
-       |-> Connect + Polly call -> key 1 -> Ack API
+  -> CloudWatch adapter Lambda -> incident event (contracts/incident-event)
+  -> Step Functions Standard                                           [core]
+       |-> IoT Core (MQTT) -> ESP32 beacon
+       |-> Connect + Polly call -> key 1 -> Ack API -> SendTaskSuccess
        |-> DynamoDB timeline -> API Gateway WebSocket -> control room
+                                                          |-> virtual light  (BroadcastChannel)
+                                                          |-> virtual phone  (BroadcastChannel)
+                                                                -> Operator audio (Polly) [demo plugin]
+                                                                -> key 1 -> Ack API
 ```
 
-Step Functions pauses on a task token while it waits for an ack. Phone and web acks both go through the same Ack API. When the alarm returns to OK, the incident closes and the light turns green.
+- **Waiting for an ack.** The state machine pauses on a task token, and the task timeout is the wait per tier. Acks from the phone, the virtual phone and the web all go through the same Ack API.
+- **One table.** A single DynamoDB table holds everything: the partition key is the incident and each timeline event is one item.
+- **Closing.** When the alarm returns to OK, the incident closes, escalation stops and the light turns green.
+- **Virtual devices.** The virtual light and phone get their state from the control room tab, not from IoT or a socket of their own. No incident data or token crosses into those windows.
 
-The core only talks through the incident event contract in `contracts/`. To support a new alert source, write a new adapter. The demo target app and fault injection are plugins, so the core still deploys without them.
+## Plug in any system, light up any device
 
-## Plugin-first design
+Sirenus doesn't care what you run or what's on your desk. The core speaks two small, versioned contracts: one for incidents coming in, one for signals going out. Everything else plugs in around them.
 
-Sirenus never calls your app or scans your alarms. It reacts to CloudWatch alarm state changes that AWS sends to EventBridge. Two things decide what it does with an alarm:
+- **Any system in.** If your system can raise a CloudWatch alarm, Sirenus can page on it. No SDK, no agent, no code change in your app. Using another tool, like Datadog, Grafana or your own health checks? Write a small adapter that sends one incident event, and the calls, escalation and control room work the same.
+- **Any hardware out.** The beacon is just one client. Anything that can speak MQTT over TLS can follow the same signal: an ESP32 light, a desk siren, a smart bulb, a script on a laptop. Sirenus publishes one state and doesn't need to know which devices are listening.
 
-| What | Required | Effect |
-| --- | --- | --- |
-| Alarm **name** starts with `sirenus-page-` (`page_alarm_prefix` in `infra/core`) | Yes | ALARM opens an incident, or raises one already open for that alarm. OK closes it. |
-| Alarm **tag** `sirenus:logs` = a log group name prefix | No | The control room shows error logs from matching log groups next to the incident. |
+### Hook up an alarm in a minute
 
-- **Same account and region as the core.** The EventBridge rule only sees alarms on its own regional default bus. An alarm anywhere else never reaches Sirenus. The control room also skips logs and CloudTrail for an alarm ARN in another account or region.
-- **No alarm actions needed.** EventBridge receives every state change on its own. The alarm doesn't have to target SNS.
-- **The alarm description is read aloud on the call.** Keep it at most 140 characters, plain words, no `<` or `>`.
-- **The tag only matters after an incident opens.** When someone opens the incident, the core reads the tag, then queries the matching log groups around the alarm time and redacts the results. Without the tag, paging works the same and the logs section stays empty.
+1. **Name it** with the `sirenus-page-` prefix. That's the only thing Sirenus needs to start paging.
+2. **Describe it** in plain words. The Operator reads the description aloud on the call, so keep it short (up to 140 characters).
+3. **Optionally tag it** with `sirenus:logs` = your log group prefix. The incident page then shows the matching error logs next to the timeline.
 
-## Alarm-based alerting
+Keep the alarm in the same AWS account and region as Sirenus. No SNS topic or alarm action needed.
 
-Sirenus pages on alarms, not on apps. Any alarm that matches the prefix is picked up with no registration, and the core has no idea which app an alarm belongs to.
+## Deploy
 
-- **One alarm, one incident.** The dedup key is the alarm ARN, so each alarm has at most one open incident. Two page alarms from the same app firing together open two incidents and two call flows. To page once per outage, combine the app's alarms into one composite page alarm, as the demo target does with its burn-rate and latency alarms.
-- **One roster for everything.** Every incident calls the same tier 1 and tier 2 people. There is no routing by app or team.
-- **One beacon.** All incidents drive the same light.
-- **Grouping is only by convention.** An alarm's name and its `sirenus:logs` tag hint at which app it belongs to, but the core never uses them to route or group incidents.
+Terraform is applied by hand with your own AWS credentials. Connect and Polly run in `us-east-1`.
 
-The only adapter today is for CloudWatch alarms. The core itself only reads incident events sent to `POST /v0/incident-events` (IAM-protected), so another alert source needs only a new adapter that sends the same event.
+1. **Build the core Lambdas:** `cd services && npm ci && npm run build`
+2. **Apply the core:** `cd infra/core && terraform apply`. This writes `infra/outputs/core.json`. Useful variables:
+   - `call_mode`: `stub` (default, no real call) or `real` (Amazon Connect dials the on-call).
+   - `tier1_wait_seconds`, `tier2_wait_seconds`: how long each tier has to ack (default 30).
+   - `page_alarm_prefix`: default `sirenus-page-`.
+   - `manage_api_gateway_account`: set it to `false` if the account already has an API Gateway CloudWatch role in this region.
+3. **Seed the roster:** `scripts/seed-roster.sh` creates the tier 1 and tier 2 roster items and the SSM phone number parameters. Put the real numbers in SSM, never in the repo.
+4. **Optional: the demo app, drill and virtual phone.**
+   - `cd demo-harness && npm ci && npm run build`
+   - `cp infra/demo/terraform.tfvars.example infra/demo/terraform.tfvars`, then fill in `database_url` and `supabase_db_host`.
+   - `cd infra/demo && terraform apply`
+   - The drill is on by default (`drill_enabled = true`) and reads `infra/outputs/core.json`, so apply the core first. With `drill_enabled = false` you get only the demo app, with no drill and no virtual phone audio.
+   - If you change `call_mode` in the core later, re-apply `infra/demo` so the control room picks it up.
+5. **Create logins:** `scripts/add-operator.sh <email>` for yourself. `scripts/add-operator.sh --demo judge` creates the shared demo account; its password is stored only in SSM, and the script prints how to read it.
+6. **Ship the control room:** `scripts/deploy-web.sh`, then open the `web_url` output. Allow pop-ups for the site so the virtual light and phone can open.
 
-## Deploy the control room
+## Beacon firmware
 
-After the core is configured (Terraform in `infra/core`, names in `infra/outputs/core.json`):
+The firmware lives in `firmware/` and builds with PlatformIO.
 
-1. `cd services && npm ci && npm run build`
-2. `cd infra/core && terraform apply`. If the AWS account already has an API Gateway CloudWatch role in this region, set `manage_api_gateway_account = false` first.
-3. Optional demo target: `cd infra/demo && terraform apply`
-4. `scripts/add-operator.sh <email>` for yourself, and `scripts/add-operator.sh --demo judge` for the shared demo account. Its password is only in SSM; the script prints how to read it.
-5. `scripts/deploy-web.sh`, then open the `web_url` output.
+| Environment | Hardware |
+| --- | --- |
+| `esp32` (default) | ESP32 + WS2812B LED strip |
+| `esp32_rgb` | ESP32 + one RGB LED + buzzer |
+| `esp32_example`, `esp32_rgb_example` | Same builds with placeholder secrets, to compile without a real device |
+| `native` | Host unit tests: `pio test -e native` |
+
+1. `scripts/device-secrets.sh` writes `firmware/include/secrets.h` (Wi-Fi, IoT endpoint, certificates) from SSM.
+2. `cd firmware && pio run -e esp32 -t upload` (or `-e esp32_rgb`). The serial monitor runs at 115200 baud.
+3. Pins and polarity are set in `firmware/include/hardware.h`. Work through `firmware/HARDWARE_CHECKLIST.md` before the demo. Use a buzzer module or an NPN transistor; never wire a bare buzzer straight to a GPIO pin.
 
 ## Tech stack
 
 | Layer | Use |
 | --- | --- |
 | Infrastructure | Terraform |
-| Backend | TypeScript on Lambda (Node 22) |
-| Orchestration | Step Functions Standard |
-| Data | DynamoDB; Supabase for the demo target app |
+| Backend | TypeScript on AWS Lambda (Node 22) |
+| Orchestration | AWS Step Functions Standard |
+| Data | Amazon DynamoDB; Supabase Postgres for the demo app |
 | Realtime | API Gateway WebSocket |
-| Frontend | React + Vite |
-| Auth | Cognito |
-| Telephony | Amazon Connect + Polly |
-| Beacon | ESP32 + WS2812, PlatformIO, MQTT on IoT Core |
+| Frontend | React + Vite + Mantine |
+| Auth | Amazon Cognito |
+| Voice | Amazon Connect + Amazon Polly (calls, drill intros, virtual phone audio) |
+| Beacon | ESP32, WS2812B strip or RGB LED + buzzer, PlatformIO, MQTT on AWS IoT Core |
 | Chaos | AWS FIS |
 | Tests | Vitest, Step Functions TestState API |
-| CI/CD | GitHub Actions + OIDC |
+| CI | GitHub Actions |
+
+## License
+
+[MIT](LICENSE)
