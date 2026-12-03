@@ -1,24 +1,48 @@
 {
   "mcpServers": {
+    "sirenus": {
+      "command": "mcp/node_modules/.bin/tsx",
+      "args": [
+        "mcp/src/index.ts"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "get_timeline"
+      ]
+    },
     "aws-docs": {
       "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
+      "args": [
+        "awslabs.aws-documentation-mcp-server@latest"
+      ],
       "env": {
         "FASTMCP_LOG_LEVEL": "ERROR",
         "AWS_DOCUMENTATION_PARTITION": "aws"
       },
       "disabled": false,
-      "autoApprove": ["search_documentation", "read_documentation", "recommend"]
+      "autoApprove": [
+        "search_documentation",
+        "read_documentation",
+        "recommend"
+      ]
     },
     "context7": {
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"],
+      "args": [
+        "-y",
+        "@upstash/context7-mcp"
+      ],
       "disabled": false,
-      "autoApprove": ["resolve-library-id", "get-library-docs"]
+      "autoApprove": [
+        "resolve-library-id",
+        "get-library-docs"
+      ]
     },
     "aws-api-apse1": {
       "command": "uvx",
-      "args": ["awslabs.aws-api-mcp-server@latest"],
+      "args": [
+        "awslabs.aws-api-mcp-server@latest"
+      ],
       "env": {
         "AWS_REGION": "ap-southeast-1",
         "READ_OPERATIONS_ONLY": "true",
@@ -29,7 +53,9 @@
     },
     "aws-api-use1": {
       "command": "uvx",
-      "args": ["awslabs.aws-api-mcp-server@latest"],
+      "args": [
+        "awslabs.aws-api-mcp-server@latest"
+      ],
       "env": {
         "AWS_REGION": "us-east-1",
         "READ_OPERATIONS_ONLY": "true",
@@ -40,7 +66,11 @@
     },
     "chrome-devtools": {
       "command": "npx",
-      "args": ["-y", "chrome-devtools-mcp@latest", "--isolated"],
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--isolated"
+      ],
       "disabled": false,
       "autoApprove": []
     }
