@@ -116,6 +116,10 @@ The firmware lives in `firmware/` and builds with PlatformIO.
 2. `cd firmware && pio run -e esp32 -t upload` (or `-e esp32_rgb`). The serial monitor runs at 115200 baud.
 3. Pins and polarity are set in `firmware/include/hardware.h`. Work through `firmware/HARDWARE_CHECKLIST.md` before the demo. Use a buzzer module or an NPN transistor; never wire a bare buzzer straight to a GPIO pin.
 
+## sirenus-mcp (dev tool)
+
+`mcp/` is a stdio MCP server that lets Kiro drive the dev core: `trigger_incident`, `get_timeline`, `ack_incident`, `resolve_incident`. It is registered in `.kiro/settings/mcp.json` and starts with `npx tsx mcp/src/index.ts`. It reads `infra/outputs/core.json` (override with `SIRENUS_OUTPUTS`) and signs requests with your default AWS credentials; it holds no secrets. When `call_mode` is `real`, `trigger_incident` is refused unless `confirmRealCall` is true. Runtime code never uses it. Run `cd mcp && npm ci && npx vitest run` for its tests.
+
 ## Tech stack
 
 | Layer | Use |

@@ -9,7 +9,7 @@
         "type": "agent",
         "prompt": "REPORT ONLY. Do not edit, create or save any file. First run `git status --porcelain .kiro/specs/`. If it prints nothing, reply with one line 'no spec changes' and stop; do not read any file. Otherwise take the spec folders that appear in that output and check every file in each, in one pass: requirements.md, design.md, tasks.md and everything under examples/. Skip tasks.meta.json and .config.kiro. Checks: (1) editor diagnostics/problems for each file; (2) the rules in .kiro/steering/spec-style.md: line budgets (requirements.md up to about 160 lines, design.md up to about 310), EARS wording, mandatory section names, one fact in one place, no contradictions, no secrets, phone numbers or ARNs, no restated contract fields; (3) in tasks.md, each task ends with `_Requirements: x.y_` and every ID exists in requirements.md; (4) broken links, malformed markdown, invalid JSON. Reply with a list of problems as `file:line - problem`, or one line saying nothing is wrong. Suggest a fix in words only."
       },
-      "enabled": false
+      "enabled": true
     }
   ]
 }
