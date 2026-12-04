@@ -8,6 +8,7 @@ import {
   getPageAlarmStates,
   getSafetyAlarmState,
   parsePageAlarms,
+  rearmPageAlarm,
   setPageAlarmOk,
   type AlarmState,
 } from "./drill/alarms.js";
@@ -52,6 +53,11 @@ export interface WorkerDeps {
    * removed. Best effort; absent means wait for the alarm as before.
    */
   pageAlarmOk?: (scenarioId: string, runId: string) => Promise<void>;
+  /**
+   * Re-arm (demo only): when the fault goes on, reset child alarms left in ALARM by an earlier run
+   * so the page alarm can fire (see rearmPageAlarm). Best effort; returns the children reset.
+   */
+  rearmPageAlarm?: (scenarioId: string, runId: string) => Promise<string[]>;
   now?: () => Date;
   log?: (msg: string, fields: Record<string, unknown>) => void;
 }
@@ -142,6 +148,14 @@ export function createWorker(deps: WorkerDeps) {
           const injected: RunRecord = { ...run, faultStartedAt: out.faultStart };
           if (out.experimentId) injected.experimentId = out.experimentId;
           phase = await save(run, enterPhase(injected, "injecting", now), "tick");
+          if (phase === "injecting" && deps.rearmPageAlarm) {
+            try {
+              const reset = await deps.rearmPageAlarm(run.scenarioId, runId);
+              if (reset.length > 0) log("page_alarm_rearmed", { runId, children: reset });
+            } catch (err) {
+              log("page_alarm_rearm_failed", { runId, error: err instanceof Error ? err.name : String(err) });
+            }
+          }
         }
       } else if (run.phase === "injecting") {
         // First match wins, so End_Reason is deterministic (design: order of end checks).
@@ -236,6 +250,12 @@ function wire(): ReturnType<typeof createWorker> {
       const alarm = key === undefined ? undefined : alarms[key];
       if (alarm === undefined) throw new Error("no page alarm for scenario");
       await setPageAlarmOk(alarm.name, runId);
+    },
+    rearmPageAlarm: async (scenarioId, runId) => {
+      const key = getScenario(scenarioId)?.pageAlarm;
+      const alarm = key === undefined ? undefined : alarms[key];
+      if (alarm === undefined) throw new Error("no page alarm for scenario");
+      return rearmPageAlarm(alarm, runId);
     },
     log: (msg, fields) => console.log(JSON.stringify({ msg, ...fields })),
   });

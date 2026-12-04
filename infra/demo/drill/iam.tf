@@ -150,11 +150,13 @@ data "aws_iam_policy_document" "drill_worker" {
   }
 
   # Fast settle (demo only): after removing its fault the worker sets the scenario's page alarm to OK,
-  # so the incident closes at once. Only the composite page alarms, nothing else.
+  # so the incident closes at once. Re-arm (demo only): when its fault goes on, the worker sets a child
+  # still in ALARM from the last run back to OK, so it changes state and the composite re-evaluates.
+  # Only the page alarms and their children, nothing else.
   statement {
     sid       = "FastSettlePageAlarm"
     actions   = ["cloudwatch:SetAlarmState"]
-    resources = [for a in values(var.page_alarms) : a.arn]
+    resources = flatten([for a in values(var.page_alarms) : concat([a.arn], [for c in a.children : c.arn])])
   }
 }
 

@@ -15,7 +15,13 @@ const at = (s: number) => new Date(T0.getTime() + s * 1000);
 /** Fault start: the first tick at the warm-up (3.2). */
 const INJ = 3;
 
-async function setup(opts: { kick?: () => Promise<void>; pageAlarmOk?: (scenarioId: string, runId: string) => Promise<void> } = {}) {
+async function setup(
+  opts: {
+    kick?: () => Promise<void>;
+    pageAlarmOk?: (scenarioId: string, runId: string) => Promise<void>;
+    rearm?: (scenarioId: string, runId: string) => Promise<string[]>;
+  } = {},
+) {
   const table = createFakeTable();
   const store: StoreCtx = { client: table, table: "drill" };
   await putRun(
@@ -59,6 +65,7 @@ async function setup(opts: { kick?: () => Promise<void>; pageAlarmOk?: (scenario
     },
     safetyAlarm: async () => s.safety,
     ...(opts.pageAlarmOk ? { pageAlarmOk: opts.pageAlarmOk } : {}),
+    ...(opts.rearm ? { rearmPageAlarm: opts.rearm } : {}),
     now: () => s.clock,
     log: (msg) => void s.logs.push(msg),
   });
@@ -145,6 +152,35 @@ describe("drill worker", () => {
     expect(c.s.faultCalls).toContain("remove");
     expect(calls).toEqual(["s1:run-1"]);
     expect(c.s.logs).toContain("page_alarm_ok");
+  });
+
+  it("re-arm: called once when the fault goes on, after inject", async () => {
+    const calls: string[] = [];
+    const c = await setup({
+      rearm: async (sc, run) => {
+        calls.push(`${sc}:${run}:${c.s.faultCalls.join(",")}`);
+        return ["burn-long"];
+      },
+    });
+    await c.worker.begin(RUN);
+    await c.tickAt(1);
+    expect(calls).toEqual([]);
+    await toInjecting(c);
+    expect(calls).toEqual(["s1:run-1:inject"]);
+    expect(c.s.logs).toContain("page_alarm_rearmed");
+    await c.tickAt(INJ + 10);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("re-arm failing is logged and the run keeps injecting", async () => {
+    const c = await setup({
+      rearm: async () => {
+        throw Object.assign(new Error("denied"), { name: "AccessDenied" });
+      },
+    });
+    await toInjecting(c);
+    expect((await getRun(c.store, RUN))!.phase).toBe("injecting");
+    expect(c.s.logs).toContain("page_alarm_rearm_failed");
   });
 
   it("fast settle failing is logged and does not fail the run", async () => {

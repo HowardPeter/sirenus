@@ -53,6 +53,8 @@ export async function isInAlarm(alarmName: string, reader?: AlarmReader): Promis
 export interface PageAlarm {
   name: string;
   arn: string;
+  /** Metric alarms in the composite's rule (may be empty: then re-arm does nothing). */
+  children: { name: string; arn: string }[];
 }
 
 /**
@@ -72,11 +74,18 @@ export function parsePageAlarms(raw: string | undefined = process.env.PAGE_ALARM
   }
   const out: Record<string, PageAlarm> = {};
   for (const [key, a] of Object.entries(v)) {
-    const { name, arn } = (a ?? {}) as Record<string, unknown>;
+    const { name, arn, children = [] } = (a ?? {}) as Record<string, unknown>;
     if (typeof name !== "string" || name === "" || typeof arn !== "string" || arn === "") {
       throw new Error(`PAGE_ALARMS.${key} needs a name and an arn`);
     }
-    out[key] = { name, arn };
+    const valid =
+      Array.isArray(children) &&
+      children.every((c) => {
+        const { name: n, arn: r } = (c ?? {}) as Record<string, unknown>;
+        return typeof n === "string" && n !== "" && typeof r === "string" && r !== "";
+      });
+    if (!valid) throw new Error(`PAGE_ALARMS.${key}.children must be a list of {name, arn}`);
+    out[key] = { name, arn, children: (children as { name: string; arn: string }[]).map((c) => ({ name: c.name, arn: c.arn })) };
   }
   return out;
 }
@@ -137,4 +146,45 @@ export async function setPageAlarmOk(
       StateReason: `Sirenus drill ${runId} removed its fault (fast settle).`,
     }),
   );
+}
+
+/**
+ * Re-arm (demo only), called when a drill turns its fault on. A composite alarm re-evaluates only
+ * when one of its children changes state. Fast settle sets the composite to OK while its children
+ * may still be in ALARM (the burn windows hold the last run's errors for minutes). If the next run
+ * starts then, the children stay in ALARM, never change, and the composite never pages: the run
+ * waits until max duration. So: if the composite is not in ALARM and a child is, set that child
+ * to OK. CloudWatch re-evaluates it on its next period from the real metrics; with the fault on it
+ * goes back to ALARM, and that change makes the composite page. Returns the children it reset.
+ */
+export async function rearmPageAlarm(
+  alarm: PageAlarm,
+  runId: string,
+  cw: {
+    send(command: DescribeAlarmsCommand | SetAlarmStateCommand): Promise<unknown>;
+  } = client() as unknown as { send(command: DescribeAlarmsCommand | SetAlarmStateCommand): Promise<unknown> },
+): Promise<string[]> {
+  if (alarm.children.length === 0) return [];
+  const res = (await cw.send(
+    new DescribeAlarmsCommand({
+      AlarmNames: [alarm.name, ...alarm.children.map((c) => c.name)],
+      AlarmTypes: ["CompositeAlarm", "MetricAlarm"],
+    }),
+  )) as Awaited<ReturnType<AlarmReader["send"]>>;
+  const composite = res.CompositeAlarms?.find((a) => a.AlarmName === alarm.name);
+  if (!composite) throw new Error(`alarm not found: ${alarm.name}`);
+  if (composite.StateValue === "ALARM") return [];
+  const stale = alarm.children
+    .map((c) => c.name)
+    .filter((n) => res.MetricAlarms?.find((m) => m.AlarmName === n)?.StateValue === "ALARM");
+  for (const name of stale) {
+    await cw.send(
+      new SetAlarmStateCommand({
+        AlarmName: name,
+        StateValue: "OK",
+        StateReason: `Sirenus drill ${runId} re-armed it (still in ALARM from an earlier run, page alarm OK).`,
+      }),
+    );
+  }
+  return stale;
 }

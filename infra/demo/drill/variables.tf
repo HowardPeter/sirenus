@@ -75,6 +75,11 @@ variable "page_alarms" {
   type = map(object({
     name = string
     arn  = string
+    # Metric alarms in the composite's rule; the worker re-arms them when its fault goes on.
+    children = optional(list(object({
+      name = string
+      arn  = string
+    })), [])
   }))
 
   validation {

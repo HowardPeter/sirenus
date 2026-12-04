@@ -211,8 +211,21 @@ resource "aws_cloudwatch_metric_alarm" "checkout_latency_p99" {
 # no actions and the sirenus:logs tag sits on what the core reads.
 
 locals {
-  # { errors = { name, arn }, latency = { name, arn } }: drill env PAGE_ALARMS and outputs/demo.json.
-  page_alarm_outputs = { for k, a in aws_cloudwatch_composite_alarm.checkout_page : k => { name = a.alarm_name, arn = a.arn } }
+  # Metric alarms in each composite's rule. The drill re-arms them when its fault goes on (see
+  # demo-harness/src/drill/alarms.ts rearmPageAlarm): a composite only re-evaluates when a child changes.
+  page_alarm_children = {
+    errors  = [for w in keys(local.checkout_burn_windows) : aws_cloudwatch_metric_alarm.checkout_burn[w]]
+    latency = [aws_cloudwatch_metric_alarm.checkout_latency_p99]
+  }
+
+  # { errors = { name, arn, children }, latency = { ... } }: drill env PAGE_ALARMS and outputs/demo.json.
+  page_alarm_outputs = {
+    for k, a in aws_cloudwatch_composite_alarm.checkout_page : k => {
+      name     = a.alarm_name
+      arn      = a.arn
+      children = [for c in local.page_alarm_children[k] : { name = c.alarm_name, arn = c.arn }]
+    }
+  }
 }
 
 resource "aws_cloudwatch_composite_alarm" "checkout_page" {
